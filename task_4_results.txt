@@ -1,0 +1,5 @@
+Task 4 Results Summary:
+Task: Eyeglasses   | Original:  79.00% | Masked:  83.00%
+Task: Smiling      | Original:  82.70% | Masked:  89.70%
+Task: Wearing_Hat  | Original:  85.70% | Masked:  86.80%
+Task: Mustache     | Original:  82.20% | Masked:  85.70%

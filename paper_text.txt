@@ -1,0 +1,5253 @@
+arXiv:2212.13881v3 [cs.LG] 9 May 2023
+
+Mechanism of feature learning in deep fully connected networks
+and kernel machines that recursively learn features
+Adityanarayanan Radhakrishnan∗,1,2
+Daniel Beaglehole∗,4
+Parthe Pandit3
+Mikhail Belkin3,4
+Massachusetts Institute of Technology.
+Broad Institute of MIT and Harvard.
+3
+Halıcıoğlu Data Science Institute, UC San Diego.
+4
+Computer Science and Engineering, UC San Diego.
+∗
+Equal contribution.
+1
+
+2
+
+Abstract
+In recent years neural networks have achieved impressive results on many technological and scientific
+tasks. Yet, the mechanism through which these models automatically select features, or patterns in data,
+for prediction remains unclear. Identifying such a mechanism is key to advancing performance and interpretability of neural networks and promoting reliable adoption of these models in scientific applications.
+In this paper, we identify and characterize the mechanism through which deep fully connected neural
+networks learn features. We posit the Deep Neural Feature Ansatz, which states that neural feature
+learning occurs by implementing the average gradient outer product to up-weight features strongly related to model output. Our ansatz sheds light on various deep learning phenomena including emergence
+of spurious features and simplicity biases and how pruning networks can increase performance, the “lottery ticket hypothesis.” Moreover, the mechanism identified in our work leads to a backpropagation-free
+method for feature learning with any machine learning model. To demonstrate the effectiveness of this
+feature learning mechanism, we use it to enable feature learning in classical, non-feature learning models
+known as kernel machines and show that the resulting models, which we refer to as Recursive Feature
+Machines, achieve state-of-the-art performance on tabular data.
+
+1
+
+Introduction
+
+In the last few years, neural networks have led to major breakthroughs on a variety of applications including
+image generation [66], protein folding [82], and language understanding and generation [13]. The ability of
+these models to automatically learn and utilize problem-specific features, or patterns in data, for prediction
+is thought to be a central contributor to their success [74, 93]. Thus, a major goal of machine learning
+research has been to identify the mechanism through which such neural feature learning occurs and which
+features are selected. Indeed, understanding this mechanism provides the opportunity to design networks
+with improved reliability and model transparency needed for various scientific and clinical applications (e.g.,
+natural disaster forecasting, clinical diagnostics).
+Prior works refer to neural feature learning as the change in a network’s internal, intermediate representations through the course of training [12, 93]. Significant research effort [1, 6, 7, 20, 28, 33, 44, 47, 55,
+67, 74, 85, 93, 98] has shown the benefits of feature learning in neural networks over non-feature learning
+models. Yet, precise characterization of the feature learning mechanism and how features emerge remained
+an unsolved problem.
+In this work, we posit the mechanism for feature learning in deep, nonlinear fully connected neural
+networks. Informally, this mechanism corresponds to the approach of progressively re-weighting features in
+proportion to the influence they have on the predictions. Mathematically stated, if Wi denotes the weights
+of a trained deep network at layer i, then Gram matrix WiT Wi , which we refer to as the ith layer Neural
+1
+
+Test Error (100% - Test Accuracy)
+
+A Neural feature learning when classifying glasses in images
+
+B
+
+Average gradient outer product captures neural network features
+Classification Task
+
+5 o’clock
+shadow
+
+Necktie
+
+Smiling
+
+Rosy Cheeks
+
+Correlation between first layer NFM
+and Avg. gradient outer product
+
+0.993
+
+0.970
+
+0.998
+
+0.991
+
+NFM of first layer
+(Top Eigenvector)
+
+Avg. gradient outer product
+(Top Eigenvector)
+
+Epoch
+
+Figure 1: (A) A demonstration of neural feature learning. We train two fully connected neural networks
+with two-hidden-layers and ReLU activation to classify glasses in image data (96 × 96 images) from the
+CelebA dataset [49], one in which the first layer is not trained and the other in which all layers are trained.
+We visualize the diagonal of the first layer neural feature matrix (NFM), W1T W1 , of the trained networks and
+observe that the network with better performance learns to select pixels corresponding to glasses. (B) We
+show the NFM of a layer is well approximated by the average gradient outer product of the trained network
+taken with respect to the input of this layer. The correlation between the first layer NFM and the average
+gradient outer product with respect to the input data is greater than 0.97 for four different classification
+tasks from the CelebA dataset. We visualize the top eigenvector of these matrices and observe that both are
+visually indistinguishable and highlight relevant features for prediction.
+Feature Matrix (NFM), is proportional to the average gradient outer product of the network with respect to
+the input to this layer.
+As an illustrative example of our results, consider neural networks trained to classify the presence of
+glasses in images of faces. In Fig. 1A, we compare the NFMs and performance of a non-feature learning
+network with fixed first layer weights and a feature learning network where all weights are updated. While
+the NFM of the non-feature learning model (shown in red) is unchanging through training, the NFM of the
+feature learning model (shown in green) evolves to represent a pattern corresponding to glasses. Even though
+both networks are able to fit the training data equally well, the feature learning model has significantly lower
+test classification error. A major finding of our work is that we are able to recover the key first layer NFM
+matrix without access to the internal structure of the neural network. To illustrate this finding, in Fig. 1B, we
+show that the average gradient outer product of a trained neural network with respect to the data is strongly
+correlated (Pearson correlation greater than .97) with the first layer NFM for a variety of classification tasks.
+We empirically show that the feature learning mechanism identified in our work unifies previous lines
+of investigation, which study the relationship between neural feature learning and various aspects of neural
+networks such as network architecture [85] and weight initialization scheme [93]. In settings where feature
+learning is argued to occur (e.g., in finite width networks and networks initialized near zero), the average
+gradient outer product is more correlated with the neural feature matrices. Moreover, our mechanism
+explains prominent deep learning phenomena including the emergence of spurious features and biases in
+trained neural networks [73, 76], grokking [65], and how pruning networks can increase performance [24].
+Importantly, as the average gradient outer product can be computed given any predictor, our result
+provides a backpropagation-free approach for feature learning with any machine learning model including
+those models that previously had no feature learning capabilities. Indeed, we can iterate between training a
+machine learning model and computing the average gradient outer product of this model to learn features.
+We apply this procedure to enable feature learning in class of non-feature learning models known kernel
+machines [2, 71] and refer to the resulting algorithm as a Recursive Feature Machine (RFM). We demonstrate
+that RFMs achieve state-of-the-art performance across two tabular data benchmarks covering over 150
+datasets [21, 27], thereby highlighting the practical value of leveraging the feature learning mechanism
+identified in this work.
+
+2
+
+2
+
+Results
+
+Let f : Rd → R denote a fully connected network with L hidden layers for L > 1, weight matrices {Wi }L+1
+i=1 ,
+and elementwise activation function φ of the form
+f (x) = WL+1 hL (x)
+
+h` (x) = φ(W`−1 h`−1 (x)) for ` ∈ {2, . . . , L}
+
+;
+
+with h1 (x) = x. We refer to the terms hi (x) as the features at layer i. We can characterize how features
+hi+1 (x) are constructed by understanding how Wi scales and rotates elements of hi (x). These scaling
+and rotation quantities are recovered mathematically from the eigenvalues and eigenvectors of the matrix
+WiT Wi , which is the NFM at layer i. Hence, to characterize how features are updated in any layer of a
+trained neural network, it suffices to characterize how the corresponding layer’s NFM is constructed. Before
+mathematically stating how such NFMs are built, we connect NFM construction to the following intuitive
+procedure for selecting features.
+Given any predictor, a natural approach for identifying important features is to rank them by the magnitude of change in prediction upon perturbation. When considering infinitesimally small feature perturbations
+on real-valued predictors, this approach is mathematically equivalent to computing the magnitude of the
+derivative of the predictor output with respect to each feature. These magnitudes are computed by the gradient outer product of the predictor given by (∇f (x))(∇f (x))T where ∇f (x) is the gradient of a predictor,
+f , at a point x.4
+Our main insight, the Deep Neural Feature Ansatz, is that deep networks learn features by implementing
+the above approach for feature selection. Mathematically stated, we posit that the NFM of any layer of a
+trained network is proportional to the average gradient outer product of the network taken with respect to
+the input to this layer. In particular, let Wi denote the weights of layer i of a deep, nonlinear fully connected
+neural network, f . Given a sample x, let hi (x) denote the input into layer i of the network, and let fi
+denote the sub-network of f operating on hi (x). Suppose that f is trained on n samples {(xp , yp )}np=1 . Then
+throughout training,
+n
+
+WiT Wi ∝
+
+1X
+∇fi (hi (xp )) ∇fi (hi (xp ))T ;
+n p=1
+
+(Deep Neural Feature Ansatz)
+
+where ∇fi (hi (xp )) denotes the gradient of fi with respect to hi (xp ).5 We refer to this statement as the Deep
+Neural Feature Ansatz. Formally, we prove that the ansatz holds when using gradient descent to layer-wise
+train (1) ensembles of deep fully connected networks and (2) deep fully connected networks with the trainable
+layer initialized at zero (see Section 2.4 and Appendix A). We note that for the special case of the first layer
+and for networks with scalar outputs, the right hand side is related to the statistical estimator known as the
+expected gradient outer product [29, 32, 81, 89].
+Next, we empirically validate the ansatz when training all layers of deep fully connected networks across
+127 classification tasks. In particular, in Fig. 2, we train fully connected networks with ReLU activation,
+five-hidden layers, 1024 hidden units per layer using stochastic gradient descent on the 121 classification tasks
+from [21]. In our experiments, we initialize the first layer weights near zero to reduce the impact of the initial
+weights in computing correlations (see Appendix B). In Fig. 2A, we observe that the Pearson correlation
+between the NFMs after training and the average gradient outer products have median value above .85
+(shown in green) and are consistently higher than the corresponding correlation between the NFMs after
+training and those at initialization (shown in red). Note that the gap between the two correlations is larger
+for layers 2 through 5 since these all have NFMs of dimension 1024 × 1024 while the first layer NFM depends
+on the dimension of the input data, which is on average 28.84. In addition to the 121 tasks, we also validate
+the ansatz on six different image classification tasks across the CelebA dataset [49] and Street View House
+Numbers (SVHN) dataset [59] (see Appendix Fig. 8). In Fig. 2B, we provide a visualization of the NFMs
+at initialization, NFMs after training, and average gradient outer products for a fully connected network
+with five-hidden-layers, 64 hidden units per layer with ReLU activation trained to classify rosy cheeks in
+Transforma J em uma matriz quadrada, semidefinida positiva e simétrica
+
+4 For predictors with multi-dimensional outputs, we consider the Jacobian Gram matrix given by (Jf (x))T (Jf (x)), where
+
+Jf (x) is the Jacobian of a predictor, f , at a point x.
+5 Additionally, we note that the right hand side of the ansatz can be viewed as a covariance matrix when the gradients are
+centered.
+
+3
+
+A
+
+Empirical verification of Deep Neural Feature Ansatz across 121 Tabular Datasets
+
+B
+
+1
+0.9
+0.8
+Pearson Correlation
+
+Task: Classifying Rosy Cheeks
+NFM
+(At Initialization)
+
+NFM
+(After Training)
+
+Average gradient
+outer product
+
+Layer 2
+
+0.7
+0.6
+0.5
+
+Layer 3
+
+0.4
+0.3
+0.2
+
+Layer 4
+
+0.1
+0
+
+Layer 1
+
+Layer 2
+
+Layer 3
+
+Layer 4
+
+Layer 5
+Layer 5
+
+Correlation between Initial NFM and trained NFM
+Correlation between average gradient outer product and trained NFM
+
+Figure 2: (A) The correlation between the initial NFM and trained NFM (red) and the correlation between
+average gradient outer product and the trained NFM (green) for each layer in five-hidden-layer ReLU fully
+connected networks with 1024 hidden units per layer trained on 121 tabular data classification tasks from [21].
+To compute the trained NFM, we subtract the layer weights at initialization from the final weights before
+computing the Gram matrix. The higher correlation with the initial NFM in layer 1 is due to the fact that
+these matrices are smaller than the 1024 × 1024 matrices in the remaining layers (on average 28.84 features
+across all 121 tasks). (B) A visualization of the 64 × 64 NFM at initialization, the trained NFM, and average
+gradient outer product for layers 2 through 5 of the network trained to classify rosy cheeks from CelebA
+image data [49]. While the NFM at initialization is close to the identity matrix, the NFM after training has
+a qualitatively different structure that is captured by the average gradient outer product (correlation > .78).
+While we omit the layer 1 visualization here since the matrices are of size 27648 × 27648, the correlation
+between the first layer NFM after training and the corresponding average gradient outer product is .99.
+CelebA images. We observe that while NFMs after training have qualitatively different structure than
+the NFMs at initialization, such structure is accurately captured by average gradient outer products. In
+addition to the above experiments, we empirically validate that the ansatz holds for a variety of commonly
+used nonlinearities such as leaky ReLU [91], hyperbolic tangent, sigmoid, and sinusoid and using standard
+optimization algorithms such as Adam [40] (see Appendix Fig. 9).
+Our ansatz unifies several previous lines of investigation into feature learning. In Appendix Figs. 10
+and 11, we provide empirical evidence that the NFMs and average gradient outer products have greater
+correlation for finite width networks and networks initialized near zero, which are key regimes in which
+feature learning is argued to occur [85, 93]. In particular, we corroborate our results by reporting correlation
+between the NFMs after training and the average gradient outer products of networks trained on the 121
+tabular classification tasks from [21] across 5 different widths and 5 initialization schemes.
+
+2.1
+
+Deep Neural Feature Ansatz sheds light on notable phenomena from deep
+learning.
+
+Empirical studies of deep neural networks have brought to light a number of remarkable and often counterintuitive phenomena. We proceed to show that the mechanism of feature learning identified by our Deep
+Neural Feature Ansatz provides an explanation for several notable deep learning phenomena including (1)
+the emergence of spurious features [35, 76] and simplicity biases [34, 73] ; (2) grokking [65] ; and (3) lottery
+tickets in neural networks [24].
+Spurious features and simplicity biases of neural networks. The Deep Neural Feature Ansatz
+implies the emergence of simplicity biases and spurious features in fully connected neural networks. Simplicity
+bias refers to the property of neural networks utilizing the “simplest” available features for prediction [31, 34,
+39, 63, 73] even when multiple features are equally indicative of class labels. A consequence of simplicity bias
+4
+
+A
+
+Samples from
+Combined CIFAR10-MNIST
+
+NFM
+(Diagonal)
+
+Avg. gradient outer product
+(Diagonal)
+
+B
+
+Samples from
+Modified STL-10
+
+NFM
+(Diagonal)
+
+Avg. gradient outer product
+(Diagonal)
+
+C
+
+Task: Lipstick Classification
+Corruption
+
+Mask
+
+Test Acc.
+
+None
+
+90.79%
+
+Lips
+(1260 Pixels)
+
+87.13%
+
+Eyes
+(477 Pixels)
+
+63.57%
+
+NFM
+(Diagonal)
+
+Avg. gradient outer product
+(Diagonal)
+
+Figure 3: The Deep Neural Feature Ansatz enables identification of and simplicity biases and spurious
+features in fully connected networks. (A) When trained on 50000 concatenated 32 × 64 resolution images
+from CIFAR10 and MNIST datasets, the diagonal of the first layer NFM of a five-hidden-layer fully connected
+ReLU network indicates that digit pixels are primarily used as features for classification. The average gradient
+outer product confirms that perturbing these pixels leads to the greatest change in predicted values. (B)
+When trained on 1000 96 × 96 images of planes and trucks modified with a 7 × 8 pixel star pattern in the
+upper left corner, the diagonal of the first layer NFM of a five-hidden-layer ReLU fully connected network Bom exemplo
+indicates the network relies solely on the star pattern for prediction. (C) When trained on 40000 96 × 96 para introduzir o
+images from CelebA to classify lipstick, the diagonal of the first layer NFM of a five-hidden-layer ReLU fully trabalho!
+connected network indicates the network unexpectedly relies on eye pixels for classification. To corroborate
+this finding, we find that perturbing test samples by masking the lips leads to only a 3.66% drop in test
+accuracy, but perturbing the test samples by masking the eyes based on the average gradient outer product
+leads to a 27.22% drop in test accuracy.
+is the emergence of spurious features, which are patterns that are correlated but are not necessarily causally
+related to the predictive targets [35, 76]. Examples of neural networks leveraging spurious features include
+neural networks using the presence of fingers to detect band-aids [76] or, problematically, using surgical skin
+markers to predict malignant skin lesions [88]. Frequently, these spurious features are “simpler” than the
+patterns we consider to be causally predictive. Given their strong correlation with labels, perturbing these
+simple or spurious features will lead to a larger change in the prediction of a trained model than perturbing
+other available features, often including those causally related to the predictor. Hence, the ansatz implies
+that neural feature learning will reinforce such features.
+We demonstrate these phenomena empirically in Fig. 3 upon training fully connected networks on three
+image classification tasks (see Appendix B for training methodology). In Fig. 3A, we consider the task
+from [73] and train a model on 50, 000 concatenated images from CIFAR10 and MNIST datasets [42, 43].
+After training, we visualize the diagonal of the first layer NFM and observe that the model is simply relying
+on the digit for recognizing the image. We observe that the average gradient outer product is correlated
+with the NFM (Pearson correlation 0.8504), which indicates that perturbing digit pixels leads to the greatest
+change in prediction. In Fig. 3B, we show that neural networks will rely primarily on spurious features for
+prediction even when there are only few such features. In particular, we trained fully connected networks
+to classify between 1000 modified images of trucks and planes from the STL-10 dataset [16] with trucks
+containing a gold star pattern and planes containing a black star pattern in the upper left corner of the
+image. Visualizing the diagonal of the first layer NFM and average gradient outer product indicates that
+the network simply learns to rely only on the star pattern for prediction.
+Lastly, we showcase the power of our ansatz by using it to identify spurious features for a deep network
+trained to classify the presence of lipstick in CelebA images. In Fig. 3C, we observe that the model on original
+test samples achieves 90.79% accuracy. Yet, by visualizing the diagonals of the NFM and average gradient
+outer product, we observe that the trained model is unexpectedly relying on the eyes to determine whether
+the individual is wearing lipstick. To further corroborate this finding, we observe that the test accuracy
+drops only slightly by 3.66% when replacing the lips of all test samples with those of one individual. If
+we instead replace the eyes of all test samples according to the mask given by the diagonal of the average
+gradient outer product, test accuracy drops by 27.22% to slightly above random chance.
+
+5
+
+A
+
+Task:
+
+Glasses
+
+Rosy Cheeks
+
+Lipstick
+
+Smiling
+
+Mustache
+
+Trained NFM
+Diagonal
+
+Trained NFM
+Thresholded
+Diagonal
+Task:
+
+Necktie
+
+Hat
+
+5 o’clock
+shadow
+
+Eyebrows
+
+Goatee
+
+Trained NFM
+Diagonal
+
+Trained NFM
+Thresholded
+Diagonal
+
+B
+
+Task
+
+Original Accuracy
+
+Pruned Accuracy
+
+Glasses
+
+91.47%
+
+94.57%
+
+Rosy Cheeks
+
+87.22%
+
+89.18%
+
+Lipstick
+
+90.53%
+
+91.75%
+
+Smiling
+
+89.83%
+
+90.99%
+
+Mustache
+
+88.34%
+
+90.61%
+
+Necktie
+
+88.77%
+
+89.21%
+
+Hat
+
+91.42%
+
+93.21%
+
+5 o’clock shadow
+
+85.88%
+
+87.09%
+
+Arched Eyebrows
+
+75.71%
+
+78.46%
+
+Goatee
+
+90.11%
+
+91.15%
+
+Figure 4: Lottery tickets in fully connected networks. (A) Visualizations of the diagonals of first layer Neural
+Feature Matrices from a two-hidden-layer, width 1024 ReLU network trained on classification tasks from
+CelebA and the diagonals after thresholding (replacing with pixel value 1) the top 2% of pixels. There are 553
+nonzero pixel values in the masked images. (B) Comparison in accuracy after re-training randomly initialized
+neural networks of the same architecture on the masked images (i.e., pruning 98% of the corresponding
+columns of the first layer weights).
+Lottery Tickets. Introduced in [24], the “lottery ticket hypothesis” refers to the claim that a randomlyinitialized neural network contains a sub-network that can match or outperform the trained network when
+trained in isolation. Such sub-networks are typically found by pruning away weights with the smallest
+magnitude [24]. The sparsity of feature matrices identified in this work provides direct evidence for this
+hypothesis. Indeed, such sparsity is immediately evident when visualizing the diagonals of the feature
+matrix as in Fig. 4A.
+In line with the lottery ticket hypothesis, we demonstrate that retraining neural networks after thresholding coordinates of the data corresponding to these sparse regions in the neural feature matrix leads to a
+consistent increase in performance in many settings. In Fig. 4A and B, we prune 98% of pixels in CelebA
+images according to the features identified by neural feature matrix and indeed, observe a consistent increase
+in predictive performance upon retraining a neural net on the thresholded features.
+Grokking. Introduced in recent work [65], grokking refers to the phenomenon of deep networks exhibiting
+a dramatic increase in test accuracy when training past the point where training accuracy is 100%. We
+showcase a similar effect by training neural networks to classify between a subset of 96 × 96 resolution
+images of airplanes and trucks from the STL-10 dataset [16] (training details are presented in Appendix B).
+We modify this subset with two key features to enable grokking: (1) the dataset is small with a large class
+imbalance between the two classes with 500 examples of airplanes and 53 examples of trucks and (2) there
+is a small star of pixels in the upper left corner of each image that is colored white or black based on the
+class label (see Fig. 5A). The test set is balanced with 800 examples of each class.
+In Fig. 5B, we observe that grokking aligns with our ansatz. Indeed, in Fig. 5B, we observe that the
+network can achieve near 100% training accuracy without any feature learning, but test accuracy remains
+at roughly 80%. Yet, as training continues past this point, the average gradient outer product up-weights
+pixels corresponding to the star pattern, as indicated by the first layer NFM, and test accuracy improves
+drastically to 99.38%.
+
+2.2
+
+Integrating feature learning into machine learning models.
+
+We now leverage the mechanism of feature learning identified in the ansatz to provide an algorithm for
+integrating feature learning into any machine learning model. We then showcase the power of this algorithm
+by applying it to classical, non-feature learning models known as kernel machines and achieving state-of-the-
+
+6
+
+A
+
+Dataset Samples
+
+B Grokking with Deep Fully Connected Networks
+
+Full Training Curve
+
+Figure 5: Grokking in fully connected networks. (A) Modified 96 × 96 resolution images from a subset of
+STL-10 [16] in which a small star in the upper left indicates whether the image is a truck or an airplane. We
+use 553 total training examples with 500 examples of airplanes and 53 examples of trucks. (B) A two-hiddenlayer fully connected network quickly reaches near 100% training accuracy. Yet, as training continues past
+this point, the test accuracy rises drastically from 80% to 99.38%. Corresponding feature matrices (shown
+as inserts) indicate that test accuracy improved since the network has learned the star pixels that give away
+the class label.
+art performance on tabular datasets.
+A key insight of our ansatz is that neural feature learning occurs through the average gradient outer
+product, which is a mathematical operation that can be applied to any function. Given its universality, we
+can apply it to any machine learning model to enable feature learning. In particular, we use an iterative
+two-step strategy that alternates between first training any predictor and then using the average gradient
+outer product to directly learn features.
+To demonstrate the power of this feature learning approach, we apply it to classical, non-feature learning
+kernel machines [71] by (1) estimating a predictor using a kernel machine ; (2) learning features using
+the average gradient outer product of the trained predictor ; and (3) repeating these steps after using the
+learned features to transform input to the predictor. For completeness, background on kernels is provided in
+Appendix C. Intuitively, training a kernel machine involves solving linear regression after applying a feature
+transformation on the data. Unlike traditional kernel functions that are fixed in advance before training, we
+Bom pois há redução de use kernel functions that incorporate a learnable feature matrix M into the kernel function. For simplicity,
+dimensionalidade vinda
+we utilize a generalization of the Laplace kernel given by KM (x, z) = exp(−γkx − zkM ) where γ > 0,
+do AGOP
+M is a positive semi-definite, symmetric feature matrix, and kx − zk2M := (x − z)T M (x − z) denotes the
+Mahanolobis distance between data points x, z.6 We now alternate between using kernel regression with the
+kernel function, KM , to estimate a predictor and using the average gradient outer product to update the
+feature matrix, M . We refer to the resulting algorithm, presented in Algorithm 1, as a Recursive Feature
+Machine (RFM).
+Algorithm 1 Recursive Feature Machine (RFM)
+Input: X, y, KM , T
+. Training data: (X, y), kernel function: KM , and number of iterations: T
+Output: α, M
+. Solution to kernel regression: α, and feature matrix: M
+M = Id×d
+. Initialize M to be the identity matrix
+for t ∈ T do
+Ktrain = KM (X, X)
+. KM (X, X)i,j := KM (xi , xj )
+−1
+α = yKP
+train
+. f (x) = αKM (X, x) with KM (X, x)i := KM (xi , x)
+M = n1 x∈X (∇f (x))(∇f (x))T
+end for
+p
+(x − z)T M −1 (x − z) [53], but here, we make
+use of the notation from metric learning literature [10], which omits the inverse. We additionally note that Mahanolobis kernels
+6 We note that in statistical literature this distance is defined by d
+
+M (x, z) =
+
+1
+
+1
+
+can be extended to general, non-radial kernels by considering kernels of the form KM (x, z) = K(M 2 x, M 2 z).
+
+7
+
+Somente notação
+verificar.
+
+In Appendix B and Appendix Figs. 12
+and 13, we compare features learned by
+RFMs and deep fully connected networks
+and demonstrate remarkable similarity between RFM features and first layer features
+of deep fully connected neural networks.
+We show that the correlation between the
+top eigenvector of the first layer NFM after
+training and that of the RFM feature matrix,
+M , is consistently greater than .99 for 12 different classification tasks from CelebA. We
+also show high correlation between RFM features and first layer NFM features for SVHN
+and low rank polynomial regression tasks
+from [85] and [20]. Lastly, in Appendix D,
+we discuss connections between RFMs and
+prior literature on kernel alignment [19, 87].
+Given that RFMs use the same feature learning mechanism as neural networks,
+these models exhibit the deep learning phenomena discussed earlier, i.e., grokking, lottery tickets, and simplicity biases. In Fig. 6,
+we showcase that RFMs perform grokking
+on the same dataset used in Section 2.1 and
+Fig. 5. We show that RFMs exhibit lottery
+ticket and simplicity bias phenomena in Appendix Figs. 14 and 15.
+
+2.3
+
+A
+
+Samples from Modified STL-10
+
+B
+
+Grokking with RFM
+
+Feature matrix
+after iteration 1.
+
+Feature matrix
+after iteration 2.
+
+Feature matrix
+after iteration 0.
+
+Figure 6: Grokking in RFMs trained on modified STL-10. (A)
+Samples from modified STL-10 (see Section 2.1 and Fig. 5 for
+dataset details). (B) While training accuracy is always 100%,
+iteration leads to a drastic rise in test accuracy from 55.8% to
+100%. Feature matrices (shown as inserts) indicate that test
+accuracy improved since the RFM has learned the star pixels
+that give away the class label.
+
+Recursive Feature Machines provide state-of-the-art results on tabular data.
+
+We demonstrate the immediate practical value of the integrated feature learning mechanism by demonstrating
+that RFMs achieve state-of-the-art results on two tabular benchmarks containing over 150 datasets. The
+first benchmark we consider is from [21], which compares the performance of 179 different machine learning
+methods including neural networks, tree-based models, and kernel machines on 121 tabular classification
+tasks. In Fig. 7A, we show RFMs outperform these classification methods, kernel machines using the Laplace
+kernel, and kernel machines using the recently introduced Neural Tangent Kernel (NTK) [36] across the
+following commonly used performance metrics:
+• Average accuracy: The average accuracy of the classifier across all datasets.
+• P90/P95: The percentage of datasets on which the classifier obtained accuracy within 90%/95% of
+that of the best performing model.
+• PMA: The percentage of the maximum accuracy achieved by a classifier averaged across all datasets.
+• Friedman rank: The average rank of the classifier across all datasets.
+We note that while some of the datasets contain up to 130, 000 training examples, RFMs are computationally fast to train through the use of pre-conditioned linear system solvers such as EigenPro [51, 52]. Indeed,
+RFMs take 40 minutes to achieve these results while neural networks took 5 hours (both measurements are
+in wall time on a server with two Titan Xp GPUs). In Fig. 7B, we analyze the benefit of feature learning by
+comparing the difference in error (100% - accuracy) between RFMs and the classical Laplace kernel, which
+is equivalent to an RFM without feature learning. We observe that the Laplace kernel generally results in
+higher error than the RFM for larger datasets.
+In Appendix Fig. 16 and Tables 2, 3, 4, and 5 we additionally compare RFMs to two transformer
+models [69, 79], ResNet [30], and two gradient boosting tree models [15, 61] across regression and classification
+8
+
+A
+
+Performance across all 121 classification datasets from Fernández-Delgado et al. 2014
+Classifier
+
+Avg. Accuracy (%)
+
+P90 (%)
+
+P95 (%)
+
+PMA (%)
+
+Friedman Rank
+
+RFM (Ours)
+
+85.37
+
+92.56
+
+85.96
+
+97.36 ± 4.04
+
+17.79
+
+Laplace Ridge Regression
+
+83.76
+
+90.08
+
+74.38
+
+95.95 ± 5.41
+
+28.48
+
+NTK Ridge Regression
+
+82.70
+
+85.95
+
+68.60
+
+94.84 ± 8.17
+
+33.55
+
+Random Forest*
+
+81.96
+
+83.47
+
+68.60
+
+93.48 ± 12.10
+
+33.52
+
+Gaussian SVM
+
+81.81
+
+82.35
+
+69.75
+
+93.21 ± 11.37
+
+37.50
+
+Neural Net
+
+79.37
+
+73.55
+
+53.72
+
+91.14 ± 12.81
+
+44.13
+
+B
+
+RFM vs. Laplace Kernel Error
+Feature learning is better
+
+*Best out of 179 methods from Fernández-Delgado et al. 2014
+
+Feature learning is worse
+
+Figure 7: (A) Comparison of 182 models including RFMs, NTKs, random forests, and fully connected
+neural networks on 121 tabular datasets from [21]. All metrics, models, and training details are outlined
+in Appendix B. RFMs took 40 minutes to achieve these results while Neural Nets took 5 hours (both
+measurements are in wall time on a server with two Titan Xp GPUs). (B) To determine the benefit of
+feature learning, we compare the error rate (100% - accuracy) between RFMs and Laplace kernels, which
+are equivalent to RFMs without feature learning.
+tasks on a second tabular benchmark [27]. Consistent with our findings on the first tabular benchmark,
+we observe that RFMs generally outperform tree-based models and neural networks at a fraction of the
+computational cost (3600 compute hours for RFMs while all other methods are with 20, 000 compute hours).
+
+2.4
+
+Theoretical Evidence for Deep Neural Feature Ansatz
+
+We now present theoretical evidence for the Deep Neural Feature Ansatz. A summary of all theoretical
+results for the Deep Neural Feature Ansatz is presented in Table 1.
+Result
+
+Activation
+
+Steps
+
+Depth
+
+Outer layers
+
+Initialization
+
+GIA
+
+# Samples
+
+Proposition 1
+
+Any
+
+Any
+
+Any
+
+Fixed
+
+Zero
+
+No
+
+1
+
+Proposition 2
+
+Any
+
+1
+
+Any
+
+Fixed
+
+Zero
+
+No
+
+Any
+
+Proposition 3
+
+Linear
+
+Any
+
+2
+
+Fixed, i.i.d.
+
+Zero
+
+No
+
+Any
+
+Proposition 4
+
+Linear
+
+2
+
+2
+
+Trainable, i.i.d
+
+Zero
+
+No
+
+Any
+
+Theorem 1
+
+ReLU
+
+Any
+
+Any
+
+Fixed, i.i.d.
+
+Any
+
+Yes
+
+Any
+
+Table 1: Settings for which we prove the Deep Neural Feature Ansatz. Activation refers the type of network
+activation function. Steps refers to the number of steps of gradient descent for which the proof holds. Depth
+refers to the depth of the neural network considered. Outer layers describes how the layers other than the
+first are initialized and trained. Initialization refers to the initialization method of the first layer weights.
+GIA indicates whether the gradient independence ansatz is required for the result to hold. # Samples
+denotes the number of training samples considered.
+To provide intuition as to when the ansatz holds, we first analyze the general setting in which we train
+models, f : Rd → R, of the form f (x) = g(Bx) with g : Rk → R by updating the weight matrix B using
+gradient descent. This setting encompasses any type of neural network in which the first layer is fully
+connected and the only trainable layer. We begin with Propostion 1 below (proof in Appendix A), which
+establishes the ansatz for such functions trained on one training example (x, y) ∈ Rd × R.
+Proposition 1. Let f (z) = g(Bz) with f : Rd → R and g : Rk → R. Given one training sample (x, y),
+suppose that f is trained to minimize 21 (y − f (x))2 using gradient descent. Let B (`) denote B after ` steps
+
+9
+
+of gradient descent. If B (0) = 0 and ft (z) := g(B (t) z), then for all time steps t:
+T
+
+∇ft (z)∇ft (z)T ∝ B (t) B (t) .
+Informally, this example demonstrates that feature learning is maximized when the ansatz holds. Namely,
+T
+T
+if initialization is nonzero, then B (t) B (t) contains a term corresponding to initialization B (0) B (0) , which
+disrupts exact proportionality in the ansatz but also affects the quality of features learned. In the extreme
+case of non-feature learning models such as neural network Gaussian processes [58] where the first layer
+T
+weights are drawn from a standard Gaussian distribution and fixed, then B (t) B (t) has rank almost surely
+T
+min(k, d) while ∇ft (z)∇ft (z) is a rank 1 matrix. From this perspective, we argue that the ansatz provides
+a precise characterization of feature learning.
+The difficulty in generalizing Proposition 1 to multiple steps is that the terms ∇g(B (t) xi ) are no longer
+necessarily equal for all examples after 1 step. Thus, instead of proving the result for this general class of
+functions, we instead turn to classes of functions corresponding to fully connected networks. In particular,
+Theorem 1 (proof in Appendix A) establishes the ansatz in the more general setting of deep, nonlinear
+fully connected networks. Before stating this theorem, we introduce the relevant notation for deep neural
+networks and the gradient independence ansatz used in our proof.
+Notation. Let f : Rd → R denote an L hidden layer network with element-wise activation φ : R → R of
+the form:
+ q
+
+cφ
+φ
+W
+φ
+(x)
+` ∈ {1, . . . , L}
+`
+(`−1)
+k`
+(1)
+g(x) = a> φ(L) (x)
+φ(`) (x) =
+
+x
+`=0
+where a ∈ RkL and W` ∈ Rk` ×k`−1 for ` ∈ [L] with k` ∈ Z+ and k0 = d. We denote row k of weight matrix
+W` by W`,k ∈ Rd×1 .
+Gradient Independence Ansatz (GIA).7 In computing gradients, whenever we multiply by a weight
+matrix, W` , we can instead multiply by an i.i.d. copy of W` without changing the gradient.
+We note that the GIA has been used in a range of works on analyzing neural networks including [14, 62,
+70, 90, 92, 94, 95] and is implicit in the original NTK derivation [36].8 In [3], the authors rigorously prove
+the gradient independence ansatz for fully connected neural networks with ReLU activation functions.
+Theorem 1. Let f denote an L-hidden layer network with ReLU activation φ(z)
+h = imax{0, z}. Suppose we
+ 2
+2
+sample weights ak0 , W` for ` > 1 in an i.i.d. manner so that E ak0 = 1, E W`,k
+= 1, E[ak0 ] = 0, and
+00
+E [W`,k00 ] = 0. Suppose W1 is fixed and arbitrary. Let {(xi , yi )}ni=1 ⊂ Rd × R. If x ∼ N (0, Id ), then
+
+h
+i
+1 >
+>
+W W1 = Ex
+lim
+Ea ∇x f (x)∇x f (x)
+.
+k2 ,...,kL →∞
+k1 1
+Theorem 1 can be directly applied in a recursive fashion to prove the ansatz holds for any layer of a
+deep network. In particular, we simply consider the layer-wise training scheme in which we show the ansatz
+holds for the first layer, and then fix the first layer and apply Theorem 1 to the second layer and proceed
+inductively.
+
+3
+
+Summary and Discussion
+
+Summary of results. Characterizing the mechanism of neural feature learning has been an unresolved
+problem that is key to advancing performance and interpretability of neural networks. In this work we
+7 This is often called an assumption in the literature (e.g., Assumption 2.2 in [92]). We prefer the word ansatz following the
+terminology from [12], as this is a simplifying principle rather than a true mathematical assumption.
+8 This condition is required for establishing the closed form of the deep NTK presented in [36] as observed in [92] but is not
+needed to establish transition to linearity (e.g., [48]).
+
+10
+
+posited the Deep Neural Feature Ansatz, which stated that neural feature learning occurs by up-weighting
+the features most influential on model output, a process that is formulated mathematically in terms of
+the average gradient outer product. Our ansatz unified previous lines of investigation into neural feature
+learning and explained various deep learning phenomena. An important insight from our ansatz was that the
+average gradient outer product could instead be used to learn features with any machine learning model. We
+showcased the power of this insight by using it to enable feature learning with classical, non-feature learning
+models known as kernel machines. The resulting algorithm, which we referred to as Recursive Feature
+Machines, achieved state-of-the-art performance on tabular benchmarks containing over 150 classification
+and regression tasks.
+Connections and implications. We conclude with a discussion of connections between our results and
+machine learning literature as well as implications of our results.
+Advancing interpretability in deep learning. A key area of practical interest is understanding and interpreting
+how neural networks make predictions. There is a rich literature on gradient-based methods for understanding
+features used by deep networks for image classification tasks [72, 75, 96]. These methods utilize gradients of
+trained networks to identify patterns that are important for prediction in a single data point. Rather than
+focus on features relevant for individual samples, our ansatz directly provides a characterization of Neural
+Feature Matrices, which capture features the network selects across all data points. We demonstrated how
+our ansatz shed light on the emergence of spurious features in neural networks and how it could be leveraged
+to identify such spurious features. We envision that the transparency provided by our ansatz can serve as a
+key tool for increasing interpretability and mitigating biases of neural networks more generally.
+Building state-of-the-art models at a fraction of the cost by streamlining feature learning. Neural networks
+simultaneously learn a predictor and features through backpropagation. While such simultaneous learning
+is a remarkable aspect of neural networks, our ansatz shows that it can also lead to inefficiencies during
+training. For example, in the initial steps of training, the features are selected based on a partially trained
+predictor, and the resulting features can be uninformative. To streamline the feature learning process, we
+showed that we can instead train a predictor and then estimate features directly via the average gradient
+outer product. This approach has already led to an improvement in performance and a reduction in time
+in our experiments, specifically from 5 hours for training neural networks to 40 minutes for RFM across 121
+tabular data tasks from [21]. A natural next direction is to extend this direct feature learning approach
+for fully connected networks to streamline training of general network architectures including convolutional
+networks, graph neural networks, and transformers. We envision that using the average gradient outer
+product as an alternative to backpropagation could reduce the sizeable training costs associated with stateof-the-art models, including large language models for which fully connected networks form the backbone.
+The role of width: Transition to linearity vs. feature learning. Under the NTK initialization scheme, very
+wide neural networks undergo a transition to linearity and implement kernel regression with a kernel function
+that is not data adaptive and depends entirely on the network architecture [36, 48]. On the other hand, more
+narrow neural networks simultaneously learn both a predictor and features. Thus, network width modulates
+between two different regimes: one in which networks implement non-data-adaptive kernel predictors and
+another in which networks learn features. While this remarkable property highlights the flexibility of deep
+networks, it also illustrates their complexity. Indeed, simply increasing width under a particular initialization scheme increases the representational power of a neural network while decreasing its ability to learn
+features. In contrast, by separating predictor learning and feature learning into separate subroutines, we can
+circumvent such modelling complexity without sacrificing performance.
+The role of depth. Our Deep Neural Feature Ansatz provided a way to capture features at deeper layers of
+a fully connected network by using the average gradient outer product. Yet, our implementation of RFMs
+leveraged this feature learning mechanism to capture only features of the input, which corresponded to the
+first layer features learned by fully connected networks. Interestingly, despite only using first layer features,
+RFMs provided state-of-the-art results on tabular datasets, matching or outperforming deep fully connected
+networks across a variety of tasks. Thus, an interesting direction of future work is to understand the exact
+nature of deep feature learning and to characterize the architectures, datasets, and settings for which deep
+11
+
+feature learning is beneficial.
+Empirical NTK. Recently, a line of works have studied the connection between kernel learning and neural
+networks through the time-dependent evolution of the NTK [23]. An insightful work [50] showed that the
+after kernel, i.e. the empirical NTK at the end of training, matches the performance of the original network.
+Interestingly, [5] highlighted another benefit of empricial NTK by showing that as a neural network is trained,
+the empirical NTK increases alignment with the ideal kernel matrix. Given the similarity in features learned
+between RFMs and neural networks, we believe that RFMs may be an effective means of approximating the
+after kernel without training neural networks.
+Connections to other statistical and machine learning methods. Our result connects neural feature learning
+to a number of classical methods from statistics and machine learning, which we discuss below.
+• Supervised dimension reduction. The problem of identifying key variables necessary to understand the
+response function (called sufficient dimensionality reduction in [45]) has been investigated in depth in
+the statistical literature. In particular, estimates of the gradient of the target function can be used
+to identify relevant coordinates for the target function [32, 89]. A series of works proposed methods
+that simultaneously learn the regression function and its gradient by non-parametric estimation [56, 57].
+The gradients can then be used to improve performance on downstream prediction tasks [41]. Gradient
+estimation is particularly useful for coordinate selection in multi-index models, for which the regression
+function f ∗ has the form f ∗ (x) = g(U x), where U is a low rank matrix. Similar to neural feature learning,
+the multi-index estimator in [32] iteratively identifies the relevant subspace by learning the regression
+function and its gradient, but makes use of kernel smoothers. A line of recent work identifies the benefits
+of using neural networks for such multi-index (or single-index) problems by analyzing networks after 1
+step of gradient descent [6, 20] or showing that networks identify the principal subspace, U , through
+multiple steps of training [11, 55]. Another line of work [46] estimates the Principal Hessian Directions,
+the eigenvectors of the average Hessian matrix of the target function, to identify relevant coordinates.
+Finally, a parallel line of research on “active subspace” methods in the context of dynamical systems has
+recently become a topic of active investigation [17].
+• Metric and manifold learning. Updating feature matrices
+can also be viewed as learning a data-dependent
+p
+Mahalanobis distance, i.e. a distance dM (x, z) = (x − z)T M (x − z) where M is the feature matrix.
+This connects to a large body of literature on metric learning with numerous applications to various
+supervised and unsupervised learning problems [10]. Furthermore, we believe that feature learning
+methods such as neural networks or RFMs may benefit from incorporating ideas from the unsupervised
+and semi-supervised manifold learning and nonlinear dimensionality reduction literature [9, 68]. We also
+note that some of the early work on Radial Basis Networks explicitly addressed metric learning as a part
+of kernel function construction [64].
+• FisherFaces and EigenFaces. We further note the strong similarity between the eigenvectors of feature
+matrices (e.g., Figs. 1, 12) analyzed in this work and those given by EigenFace [78, 83], and FisherFace [8] algorithms. While EigenFaces are obtained in a purely unsupervised fashion, the FisherFace
+algorithm uses labeled images of faces and Fisher’s Linear Discriminant [22] to learn a linear subspace
+for dimensionality reduction. The first layer of neural networks and RFMs also learn linear subspaces
+based on labeled data but in a recursive way, using nonlinear classifiers.
+• Debiasing. Debiasing is a statistical procedure of recent interest in the statistics literature [97]. Given a
+high-dimensional problem with a hidden low-dimensional structure, debiasing involves first performing
+variable selection by using methods such as Lasso [80] or sparse PCA [38] and then fitting a lowdimensional model to the selected coordinates. We note that this procedure is similar to a single step of
+RFM. Moreover, both RFMs and neural networks can be viewed as a non-linear iterative version of the
+debiasing procedure with soft coordinate selection.
+• Expectation Maximization (EM). The RFM algorithm is reminiscent of the EM algorithm [54] with
+alternating estimation of the kernel predictor (M-step) and the feature matrix M (E-step). From this
+viewpoint, developing estimators for the feature matrix other than the sample covariance estimator
+12
+
+considered in this work is an interesting future direction. Moreover, depending on properties of the data
+and the target function, the feature matrix may be structured. Such structure could be leveraged to
+develop more sample efficient estimators for the M-step.
+• Boosting. The mechanism of neural feature learning is reminiscent of boosting [25] where a “weak learner,”
+only slightly correlated with the optimal predictor, is “boosted” by repeated application. Feature learning
+can similarly improve a suboptimal predictor as long as its average gradient outer product estimate is
+above the noise level.
+Looking forward. Overall, our work provides new insights into the operational principles of neural networks and how such principles can be leveraged to design new models with improved performance, computational simplicity, and transparency. We envision that the mechanism of neural feature learning identified
+in this work will be key to improving neural networks and developing such new models.
+
+Data Availability
+All image datasets considered in this work, i.e., CelebA, SVHN, CIFAR10, MNIST and STL-10, are publicly
+available for download via PyTorch. Tabular data from [21] is available to download via https://github.
+com/LeoYu/neural-tangent-kernel-UCI provided by [4]. Tabular data from [27] is available to download
+via https://github.com/LeoGrin/tabular-benchmark.
+
+Code Availability
+Code for neural network experiments is available at https://github.com/aradha/deep_neural_feature_
+ansatz. Code for RFMs is available at https://github.com/aradha/recursive_feature_machines/
+tree/pip_install.
+
+Acknowledgements
+A.R. is supported by the Eric and Wendy Schmidt Center at the Broad Institute. A.R. thanks Caroline
+Uhler for support on this work, and A.R., M.B. thank her for many insightful discussions over the years.
+We are grateful to Phil Long for useful insight into centering the average gradient outer product. We
+thank Daniel Hsu, Joel Tropp and Jason Lee for valuable literature references. We acknowledge support
+from the National Science Foundation (NSF) and the Simons Foundation for the Collaboration on the
+Theoretical Foundations of Deep Learning9 through awards DMS-2031883 and #814639 as well as the TILOS
+institute (NSF CCF-2112665). This work used the programs (1) XSEDE (Extreme science and engineering
+discovery environment) which is supported by NSF grant numbers ACI-1548562, and (2) ACCESS (Advanced
+cyberinfrastructure coordination ecosystem: services & support) which is supported by NSF grants numbers
+#2138259, #2138286, #2138307, #2137603, and #2138296. Specifically, we used the resources from SDSC
+Expanse GPU compute nodes, and NCSA Delta system, via allocations TG-CIS220009.
+
+References
+[1] E. Abbe, E. Boix-Adsera, and T. Misiakiewicz. The merged-staircase property: a necessary and nearly
+sufficient condition for sgd learning of sparse functions on two-layer neural networks. In Conference on
+Learning Theory, pages 4782–4887. PMLR, 2022.
+[2] N. Aronszajn. Theory of reproducing kernels. Transactions of the American mathematical society,
+68(3):337–404, 1950.
+9 https://deepfoundations.ai/
+
+13
+
+[3] S. Arora, S. S. Du, W. Hu, Z. Li, R. Salakhutdinov, and R. Wang. On exact computation with an
+infinitely wide neural net. In Advances in Neural Information Processing Systems, 2019.
+[4] S. Arora, S. S. Du, Z. Li, R. Salakhutdinov, R. Wang, and D. Yu. Harnessing the power of infinitely
+wide deep nets on small-data tasks. In International Conference on Learning Representations, 2020.
+[5] A. Atanasov, B. Bordelon, and C. Pehlevan. Neural networks as kernel learners: The silent alignment
+effect. In International Conference on Learning Representations, 2022.
+[6] J. Ba, M. A. Erdogdu, T. Suzuki, Z. Wang, D. Wu, and G. Yang. High-dimensional asymptotics of
+feature learning: How one gradient step improves the representation. arXiv preprint arXiv:2205.01445,
+2022.
+[7] Y. Bai and J. D. Lee. Beyond linearization: On quadratic and higher-order approximation of wide
+neural networks. In International Conference on Learning Representations, 2019.
+[8] P. N. Belhumeur, J. P. Hespanha, and D. J. Kriegman. Eigenfaces vs. Fisherfaces: Recognition using class specific linear projection. IEEE Transactions on pattern analysis and machine intelligence,
+19(7):711–720, 1997.
+[9] M. Belkin and P. Niyogi. Laplacian eigenmaps for dimensionality reduction and data representation.
+Neural computation, 15(6):1373–1396, 2003.
+[10] A. Bellet, A. Habrard, and M. Sebban. Metric learning. Synthesis lectures on artificial intelligence and
+machine learning, 9(1):1–151, 2015.
+[11] A. Bietti, J. Bruna, C. Sanford, and M. J. Song. Learning single-index models with shallow neural
+networks. arXiv preprint arXiv:2210.15651, 2022.
+[12] B. Bordelon and C. Pehlevan. Self-consistent dynamical field theory of kernel evolution in wide neural
+networks. In S. Koyejo, S. Mohamed, A. Agarwal, D. Belgrave, K. Cho, and A. Oh, editors, Advances in
+Neural Information Processing Systems, volume 35, pages 32240–32256. Curran Associates, Inc., 2022.
+[13] T. Brown, B. Mann, N. Ryder, M. Subbiah, J. Kaplan, P. Dhariwal, A. Neelakantan, P. Shyam, G. Sastry, A. Askell, S. Agarwal, A. Herbert-Voss, G. Krueger, T. Henighan, R. Child, A. Ramesh, D. Ziegler,
+J. Wu, C. Winter, and D. Amodei. Language models are few-shot learners. In Advances in Neural
+Information Processing Systems, 2020.
+[14] M. Chen, J. Pennington, and S. Schoenholz. Dynamical isometry and a mean field theory of rnns:
+Gating enables signal propagation in recurrent neural networks. In International Conference on Machine
+Learning, pages 873–882. PMLR, 2018.
+[15] T. Chen and C. Guestrin. XGBoost: A scalable tree boosting system. In Proceedings of the 22nd ACM
+SIGKDD International Conference on Knowledge Discovery and Data Mining, pages 785–794. ACM,
+2016.
+[16] A. Coates, H. Lee, and A. Y. Ng. An analysis of single layer networks in unsupervised feature learning.
+In International Conference on Artificial Intelligence and Statistics, 2011.
+[17] P. G. Constantine. Active subspaces: Emerging ideas for dimension reduction in parameter studies.
+SIAM, 2015.
+[18] C. Cortes, M. Mohri, and A. Rostamizadeh. Algorithms for learning kernels based on centered alignment.
+The Journal of Machine Learning Research, 13:795–828, 2012.
+[19] N. Cristianini, J. Shawe-Taylor, A. Elisseeff, and J. Kandola. On kernel-target alignment. Advances in
+Neural Information Processing Systems, 14, 2001.
+[20] A. Damian, J. Lee, and M. Soltanolkotabi. Neural networks can learn representations with gradient
+descent. In Conference on Learning Theory, pages 5413–5452. PMLR, 2022.
+14
+
+[21] M. Fernández-Delgado, E. Cernadas, S. Barro, and D. Amorim. Do we need hundreds of classifiers to
+solve real world classification problems? The Journal of Machine Learning Research, 15(1):3133–3181,
+2014.
+[22] R. A. Fisher. The statistical utilization of multiple measurements. Annals of eugenics, 8(4):376–386,
+1938.
+[23] S. Fort, G. K. Dziugaite, M. Paul, S. Kharaghani, D. M. Roy, and S. Ganguli. Deep learning versus
+kernel learning: an empirical study of loss landscape geometry and the time evolution of the neural
+tangent kernel. Advances in Neural Information Processing Systems, 33:5850–5861, 2020.
+[24] J. Frankle and M. Carbin. The lottery ticket hypothesis: Finding sparse, trainable neural networks. In
+International Conference on Learning Representations, 2019.
+[25] Y. Freund and R. E. Schapire. A decision-theoretic generalization of on-line learning and an application
+to boosting. Journal of computer and system sciences, 55(1):119–139, 1997.
+[26] B. Ghorbani, S. Mei, T. Misiakiewicz, and A. Montanari. Linearized two-layers neural networks in high
+dimension. The Annals of Statistics, 49(2):1029–1054, 2021.
+[27] L. Grinsztajn, E. Oyallon, and G. Varoquaux. Why do tree-based models still outperform deep learning
+on typical tabular data? In Neural Information Processing Systems Datasets and Benchmarks, 2022.
+[28] B. Hanin and M. Nica. Finite depth and width corrections to the Neural Tangent Kernel. In International
+Conference on Learning Representations, 2020.
+[29] W. Härdle and T. M. Stoker. Investigating smooth multiple regression by the method of average
+derivatives. Journal of the American statistical Association, 84(408):986–995, 1989.
+[30] K. He, X. Zhang, S. Ren, and J. Sun. Deep residual learning for image recognition. In Computer Vision
+and Pattern Recognition, 2016.
+[31] K. Hermann and A. Lampinen. What shapes feature representations? exploring datasets, architectures,
+and training. Advances in Neural Information Processing Systems, 33:9995–10006, 2020.
+[32] M. Hristache, A. Juditsky, J. Polzehl, and V. Spokoiny. Structure adaptive approach for dimension
+reduction. Annals of Statistics, pages 1537–1566, 2001.
+[33] J. Huang and H.-T. Yau. Dynamics of deep neural networks and neural tangent hierarchy. In International Conference on Machine Learning, pages 4542–4551. PMLR, 2020.
+[34] M. Huh, H. Mobahi, R. Zhang, B. Cheung, P. Agrawal, and P. Isola. The low-rank simplicity bias in
+deep networks. arXiv preprint arXiv:2103.10427, 2021.
+[35] A. Ilyas, S. Santurkar, D. Tsipras, L. Engstrom, B. Tran, and A. Madry. Adversarial examples are not
+bugs, they are features. In Advances in Neural Information Processing Systems, 2019.
+[36] A. Jacot, F. Gabriel, and C. Hongler. Neural Tangent Kernel: Convergence and generalization in neural
+networks. In Advances in Neural Information Processing Systems, 2018.
+[37] A. Jacot, B. Simsek, F. Spadaro, C. Hongler, and F. Gabriel. Kernel alignment risk estimator: Risk
+prediction from training data. Advances in Neural Information Processing Systems, 33:15568–15578,
+2020.
+[38] J. Janková and S. van de Geer. De-biased sparse PCA: Inference for eigenstructure of large covariance
+matrices. IEEE Transactions on Information Theory, 67(4):2507–2527, 2021.
+[39] D. Kalimeris, G. Kaplun, P. Nakkiran, B. Edelman, T. Yang, B. Barak, and H. Zhang. Sgd on neural
+networks learns functions of increasing complexity. Advances in neural information processing systems,
+32, 2019.
+15
+
+[40] D. P. Kingma and J. Ba. Adam: A method for stochastic optimization. In International Conference on
+Learning Representations, 2015.
+[41] S. Kpotufe, A. Boularias, T. Schultz, and K. Kim. Gradients weights improve regression and classification. Journal of Machine Learning Research, 2016.
+[42] A. Krizhevsky. Learning multiple layers of features from tiny images. Master’s thesis, University of
+Toronto, 2009.
+[43] Y. LeCun, L. Bottou, Y. Bengio, and P. Haffner. Gradient-based learning applied to document recognition. Proceedings of the Institute of Electrical and Electronics Engineers, 86(11):2278–2324, 1998.
+[44] A. Lewkowycz, Y. Bahri, E. Dyer, J. Sohl-Dickstein, and G. Gur-Ari. The large learning rate phase of
+deep learning: the catapult mechanism. arXiv preprint arXiv:2003.02218, 2020.
+[45] B. Li. Sufficient dimension reduction: Methods and applications with R. Chapman and Hall/CRC, 2018.
+[46] K.-C. Li. On principal hessian directions for data visualization and dimension reduction: Another
+application of stein’s lemma. Journal of the American Statistical Association, 87(420):1025–1039, 1992.
+[47] Y. Li, C. Wei, and T. Ma. Towards explaining the regularization effect of initial large learning rate in
+training neural networks. In Advances in Neural Information Processing Systems, volume 32, 2019.
+[48] C. Liu, L. Zhu, and M. Belkin. On the linearity of large non-linear models: when and why the tangent
+kernel is constant. In Advances in Neural Information Processing Systems, 2020.
+[49] Z. Liu, P. Luo, X. Wang, and X. Tang. Deep learning face attributes in the wild. In Proceedings of
+International Conference on Computer Vision (ICCV), 2015.
+[50] P. M. Long. Properties of the after kernel. arXiv preprint arXiv:2105.10585, 2021.
+[51] S. Ma and M. Belkin. Diving into the shallows: a computational perspective on large-scale shallow
+learning. In Advances in Neural Information Processing Systems, 2017.
+[52] S. Ma and M. Belkin. Kernel machines that adapt to GPUs for effective large batch training. In
+Conference on Machine Learning and Systems, 2019.
+[53] P. C. Mahalanobis. On the generalized distance in statistics. In Proceedings of the National Institute of
+Science of India, 1936.
+[54] T. K. Moon. The expectation-maximization algorithm. IEEE Signal processing magazine, 13(6):47–60,
+1996.
+[55] A. Mousavi=Hosseini, S. Park, M. Girotti, I. Mitliagkas, and M. A. Erdogu. Neural networks efficiently
+learn low-dimensional representations with sgd. In International Conference on Learning Representations, 2023.
+[56] S. Mukherjee and Q. Wu. Estimation of gradients and coordinate covariation in classification. The
+Journal of Machine Learning Research, 7:2481–2514, 2006.
+[57] S. Mukherjee, D.-X. Zhou, and J. Shawe-Taylor. Learning coordinate covariances via gradients. Journal
+of Machine Learning Research, 7(3), 2006.
+[58] R. Neal. Bayesian Learning for Neural Networks, volume 1. Springer, 1996.
+[59] Y. Netzer, T. Wang, A. Coates, A. Bissacco, B. Wu, and A. Y. Ng. Reading digits in natural images
+with unsupervised feature learning. Advances in Neural Information Processing Systems (NIPS), 2011.
+[60] A. Paszke, S. Gross, F. Massa, A. Lerer, J. Bradbury, G. Chanan, T. Killeen, Z. Lin, N. Gimelshein,
+L. Antiga, A. Desmaison, A. Kopf, E. Yang, Z. DeVito, M. Raison, A. Tejani, S. Chilamkurthy,
+B. Steiner, L. Fang, J. Bai, and S. Chintala. Pytorch: An imperative style, high-performance deep
+learning library. In Advances in Neural Information Processing Systems, 2019.
+16
+
+[61] F. Pedregosa, G. Varoquaux, A. Gramfort, V. Michel, B. Thirion, O. Grisel, M. Blondel, P. Prettenhofer, R. Weiss, V. Dubourg, J. Vanderplas, A. Passos, D. Cournapeau, M. Brucher, M. Perrot,
+and E. Duchesnay. Scikit-learn: Machine Learning in Python. Journal of Machine Learning Research
+(JMLR), 12:2825–2830, 2011.
+[62] J. Pennington, S. Schoenholz, and S. Ganguli. Resurrecting the sigmoid in deep learning through
+dynamical isometry: theory and practice. Advances in neural information processing systems, 30, 2017.
+[63] M. Pezeshki, O. Kaba, Y. Bengio, A. C. Courville, D. Precup, and G. Lajoie. Gradient starvation: A
+learning proclivity in neural networks. Advances in Neural Information Processing Systems, 34:1256–
+1272, 2021.
+[64] T. Poggio and F. Girosi. Networks for approximation and learning. Proceedings of the IEEE, 78(9):1481–
+1497, 1990.
+[65] A. Power, Y. Burda, H. Edwards, I. Babuschkin, and V. Misra. Grokking: Generalization beyond
+overfitting on small algorithmic datasets. In International Conference on Learning Representations
+Mathematical Reasoning in General Artificial Intelligence Workshop, 2022.
+[66] A. Ramesh, M. Pavlov, G. Goh, S. Gray, C. Voss, A. Radford, M. Chen, and I. Sutskever. Zero-shot
+text-to-image generation. In International Conference on Machine Learning, 2021.
+[67] D. A. Roberts, S. Yaida, and B. Hanin. The Principles of Deep Learning Theory: An Effective Theory
+Approach to Understanding Neural Networks. Cambridge University Press, 2022.
+[68] S. T. Roweis and L. K. Saul. Nonlinear dimensionality reduction by locally linear embedding. Science,
+290(5500):2323–2326, 2000.
+[69] I. Rubachev, A. Alekberov, Y. Gorishniy, and A. Babenko. Revisiting pretraining objectives for tabular
+deep learning. arXiv preprint arXiv:2207.03208, 2022.
+[70] S. Schoenholz, J. Gilmer, S. Ganguli, and J. Sohl-Dickstein. Deep information propagation. arXiv
+preprint arXiv:1611.01232, 2016.
+[71] B. Schölkopf and A. J. Smola. Learning with Kernels: Support Vector Machines, Regularization, Optimization, and Beyond. MIT Press, 2002.
+[72] R. R. Selvaraju, M. Cogswell, A. Das, R. Vedantam, D. Parikh, and D. Batra. Grad-cam: Visual explanations from deep networks via gradient-based localization. In International Conference on Computer
+Vision, pages 618–626, 2017.
+[73] H. Shah, K. Tamuly, A. Raghunathan, P. Jain, and P. Netrapalli. The pitfalls of simplicity bias in
+neural networks. Advances in Neural Information Processing Systems, 33:9573–9585, 2020.
+[74] Z. Shi, J. Wei, and Y. Lian. A theoretical analysis on feature learning in neural networks: Emergence
+from inputs and advantage over fixed features. In International Conference on Learning Representations,
+2022.
+[75] A. Shrikumar, P. Greenside, and A. Kundaje. Learning important features through propagating activation differences. In International Conference on Machine Learning, 2017.
+[76] S. Singla and S. Feizi. Salient ImageNet: How to discover spurious features in deep learning?
+International Conference on Learning Representations, 2022.
+
+In
+
+[77] A. Sinha and J. C. Duchi. Learning kernels with random features. Advances in Neural Information
+Processing Systems, 29, 2016.
+[78] L. Sirovich and M. Kirby. Low-dimensional procedure for the characterization of human faces. JOSA
+A, 4(3):519–524, 1987.
+
+17
+
+[79] G. Somepalli, M. Goldblum, A. Schwarzschild, C. B. Bruss, and T. Goldstein. Saint: Improved
+neural networks for tabular data via row attention and contrastive pre-training. arXiv preprint
+arXiv:2106.01342, 2021.
+[80] R. Tibshirani. Regression shrinkage and selection via the lasso. Journal of the Royal Statistical Society:
+Series B (Methodological), 58(1):267–288, 1996.
+[81] S. Trivedi, J. Wang, S. Kpotufe, and G. Shakhnarovich. A consistent estimator of the expected gradient
+outerproduct. In UAI, pages 819–828, 2014.
+[82] K. Tunyasuvunakool, J. Adler, Z. Wu, T. Green, M. Zielinski, A. Žídek, A. Bridgland, A. Cowie,
+C. Meyer, A. Laydon, S. Velankar, G. Kleywegt, A. Bateman, R. Evans, A. Pritzel, M. Figurnov,
+O. Ronneberger, R. Bates, S. Kohl, and D. Hassabis. Highly accurate protein structure prediction for
+the human proteome. Nature, 596:1–9, 2021.
+[83] M. A. Turk and A. P. Pentland. Face recognition using eigenfaces. In Conference on Computer Vision
+and Pattern Recognition, pages 586–587. IEEE Computer Society, 1991.
+[84] S. Van Der Walt, S. C. Colbert, and G. Varoquaux. The numpy array: a structure for efficient numerical
+computation. Computing in Science & Engineering, 13(2):22, 2011.
+[85] N. Vyas, Y. Bansal, and P. Nakkiran. Limitations of the ntk for understanding generalization in deep
+learning. arXiv preprint arXiv:2206.10012, 2022.
+[86] G. Wahba. Spline models for observational data. SIAM, 1990.
+[87] T. Wang, D. Zhao, and S. Tian. An overview of kernel alignment and its applications. Artificial
+Intelligence Review, 43:179–192, 2015.
+[88] J. K. Winkler, C. Fink, F. Toberer, A. Enk, T. Deinlein, R. Hofmann-Wellenhof, L. Thomas, A. Lallas,
+A. Blum, W. Stolz, et al. Association between surgical skin markings in dermoscopic images and diagnostic performance of a deep learning convolutional neural network for melanoma recognition. JAMA
+dermatology, 155(10):1135–1141, 2019.
+[89] Y. Xia, H. Tong, W. K. Li, and L.-X. Zhu. An adaptive estimation of dimension reduction space.
+Journal of the Royal Statistical Society: Series B (Statistical Methodology), 64(3):363–410, 2002.
+[90] L. Xiao, Y. Bahri, J. Sohl-Dickstein, S. Schoenholz, and J. Pennington. Dynamical isometry and a mean
+field theory of cnns: How to train 10,000-layer vanilla convolutional neural networks. In International
+Conference on Machine Learning, pages 5393–5402. PMLR, 2018.
+[91] B. Xu, N. Wang, T. Chen, and M. Li. Empirical evaluation of rectified activations in convolution
+network, 2015. arXiv:1505.00853.
+[92] G. Yang. Scaling limits of wide neural networks with weight sharing: Gaussian process behavior, gradient
+independence, and neural tangent kernel derivation. arXiv preprint arXiv:1902.04760, 2019.
+[93] G. Yang and E. J. Hu. Tensor Programs IV: Feature learning in infinite-width neural networks. In
+International Conference on Machine Learning, 2021.
+[94] G. Yang and S. Schoenholz. Mean field residual networks: On the edge of chaos. Advances in neural
+information processing systems, 30, 2017.
+[95] G. Yang and S. Schoenholz. Deep mean field theory: Layerwise variance and width variation as methods
+to control gradient explosion. In International Conference on Learning Representations, 2018.
+[96] M. D. Zeiler and R. Fergus. Visualizing and understanding convolutional networks. In European Conference on Computer Vision, pages 818–833. Springer, 2014.
+
+18
+
+[97] C.-H. Zhang and S. S. Zhang. Confidence intervals for low dimensional parameters in high dimensional
+linear models. Journal of the Royal Statistical Society: Series B (Statistical Methodology), 76(1):217–
+242, 2014.
+[98] L. Zhu, C. Liu, A. Radhakrishnan, and M. Belkin. Quadratic models for understanding neural network
+dynamics. arXiv preprint arXiv:2205.11787, 2022.
+
+19
+
+A
+
+Theoretical evidence for Deep Neural Feature Ansatz
+
+We present the proof of Proposition 1 below.
+Proof. Gradient descent with learning rate η proceeds as follows:
+B (t+1) = B (t) + η∇g(B (t) x)(y − g(B (t) x))xT .
+If B (0) = 0, then by induction B (t) = α(t) xT for all time steps t where α(t) ∈ Rk . Then, we have that
+T
+
+∇ft (z)∇ft (z)T = B (t) ∇g(B (t) z)g(B (t) z)T B (t)
+T
+
+= xα(t) ∇g(B (t) z)g(B (t) z)T α(t) xT
+T
+
+= (xxT )(α(t) ∇g(B (t) z)g(B (t) z)T α(t) )
+∝ xxT .
+
+Similarly, we have that
+T
+
+T
+
+T
+
+B (t) B (t) = xα(t) α(t) xT = (xxT )(α(t) α(t) ) ∝ xxT .
+We now extend the proposition above to the setting where we have multiple training samples, and we
+train for one step of gradient descent.
+Proposition 2. Let f (z) = g(Bz) with f : Rd → R and g : Rk → R. Assume g(0)
+Pn = 0 and ∇g(0) 6= 0.
+Given n training samples {(xi , yi )}ni=1 , suppose that f is trained to minimize 12 i=1 (yi − f (xi ))2 using
+gradient descent. If B (0) = 0 and f1 (z) := g(B (1) z), then
+T
+
+∇f1 (z)∇f1 (z)T ∝ B (1) B (1) .
+
+Proof. Gradient descent proceeds as follows:
+
+n
+X
+
+B (t+1) = B (t) + η
+
+i=1
+
+If B
+
+(0)
+
+= 0, then B
+
+(1)
+
+= η∇g(0)
+
+∇g(B (t) xi )(yi − g(B (t) xi ))xTi .
+
+Pn
+
+T
+i=1 yi xi . Thus, we have that
+T
+
+∇f1 (z)∇f1 (z)T = B (1) ∇g(B (1) z)g(B (1) z)T B (t)
+!
+n
+X
+2
+T
+=η
+yi xi ∇g(0)
+∇g(B (1) z)g(B (1) z)T
+= η2
+
+i=1
+n
+X
+
+!
+yi xi
+
+i=1
+
+∝
+
+n
+X
+
+n
+X
+
+!
+yi xTi
+
+
+
+i=1
+
+!
+yi xi
+
+i=1
+
+n
+X
+
+∇g(0)
+
+.
+
+i=1
+
+Similarly, we have:
+B
+
+(1) T
+
+B
+
+(1)
+
+=η
+
+2
+
+= η2
+
+n
+X
+i=1
+n
+X
+
+!
+T
+
+yi xi ∇g(0)
+!
+yi xi
+
+i=1
+
+∝
+
+n
+X
+i=1
+
+yi xi
+
+n
+X
+
+∇g(0)
+
+n
+X
+i=1
+
+20
+
+n
+X
+
+!
+yi xTi
+
+i=1
+
+!
+yi xTi
+
+k∇g(0)k2
+
+i=1
+
+!
+
+!
+yi xTi
+
+i=1
+
+
+∇g(0)T ∇g(B (1) z)g(B (1) z)T ∇g(0)
+
+!
+yi xTi
+
+n
+X
+
+!
+yi xTi
+
+.
+
+Following a similar argument to that of Proposition 1, we now prove the ansatz for 1-hidden layer linear
+neural networks.
+Proposition 3. Let f : Rd → R denote a two layer neural network of the form
+1
+f (x) = A √ Bx;
+k
+where A ∈ R1×k , B ∈ Rk×d . Suppose only B is trainable. Let B (t) and f (t) denote updated weights after t
+(0)
+steps of gradient descent on the dataset (X, y) ∈ Rd×n × R1×n with constant learning rate η > 0. If {Ai }ki=1
+2
+(0)
+are i.i.d. random variables E[Ai ] = 1 and B = 0,
+>
+
+lim B (t) B (t) = lim ∇f (t) ∇f (t)
+
+k→∞
+
+>
+
+k→∞
+
+;
+
+where ∇f (t) is the gradient of f (t) .10
+Proof of Proposition 3. The gradient descent updates proceed as follows:
+
+
+>
+η
+1
+B (t+1) = B (t) + √ A(0)
+y − A(0) √ B (t) X X > .
+k
+k
+We provide a proof by induction. We begin with the base case with t = 1. The base case follows from the
+>
+>
+fact that lim k1 A(0) A(0) = 1 and B (1) = √ηk A(0) yX > and thus,
+k→∞
+
+>
+η2
+Xy > A(0) A(0) yX > = η 2 Xy > yX > ;
+k→∞
+k→∞ k
+>
+> 1 (0) (1)
+lim ∇f1 ∇f1> = lim B (1) A(0)
+A B
+k→∞
+k→∞
+k
+
+
+
+T
+>
+1
+1
+= lim η 2 Xy > A(0) A(0)
+A(0) A(0)
+yX > = η 2 Xy > yX > .
+k→∞
+k
+k
+>
+
+lim B (1) B (1) = lim
+
+Thus, we now assume the inductive hypothesis that
+>
+
+lim B (t) B (t) = lim ∇f (t) ∇f (t)
+
+k→∞
+
+>
+
+k→∞
+
+and analyze the case for timestep t + 1. We first have:
+
+
+> 
+
+
+
+
+>
+>
+>
+η
+1
+1
+η
+y − A(0) √ B (t) X X >
+B (t) + √ A(0)
+y − A(0) √ B (t) X X >
+B (t+1) B (t+1) = B (t) + √ A(0)
+k
+k
+k
+k
+(t) > (t)
+(t) > η
+(0) >
+>
+(t) > η (0) > (0) (t)
+>
+√ A
+=B
+B +B
+yX − B
+A
+A B XX
+k
+k
+>
+>
+η2
+η
+η2
+1
++ √ Xy > A(0) B (t) + Xy > A(0) A(0) yX > − Xy > A(0) A(0) A(0) √ B (t) XX >
+k
+k
+k
+k
+2
+>
+>
+> 1
+>
+>
+η
+η
+− XX > B (t) A(0) A(0) B (t) − XX > B (t) √ A(0) A(0) A(0) yX >
+k
+k
+k
+>
+>
+>
+η2
++ 2 XX > B (t) A(0) A(0) A(0) A(0) B (t) XX > .
+k
+To simplify notation, we let
+1
+Z = lim A(0) √ B (t)
+k→∞
+k
+
+;
+
+>
+
+M = lim B (t) B (t) ,
+k→∞
+
+10 Note that since f (t) is linear, the gradient is constant and independent of the point at which it is taken.
+
+21
+
+noting that for x ∈ Rd , Zx converges in distribution to a standard normal random variable by the central limit
+>
+theorem. Taking the limit as k → ∞, applying the inductive hypothesis and the fact that lim k1 A(0) A(0) =
+k→∞
+
+1, we reduce the above to
+
+>
+
+lim B (t+1) B (t+1) = M + ηZ > yX > − ηM XX >
+
+k→∞
+
++ ηXy > Z + η 2 Xy > yX > − η 2 Xy > ZXX >
+
+− ηXX > M − η 2 XX > Z > yX > + η 2 XX > M XX > .
+
+We will now show that lim ∇f (t+1) ∇f (t+1)
+
+>
+
+k→∞
+
+∇f (t+1) ∇f (t+1)
+
+>
+
+>
+
+= B (t+1) A(0)
+>
+
+= B (t) A(0)
+
+>1
+
+>1
+
+k
+
+k
+
+is of the same form. Namely, we have
+
+A(0) B (t+1)
+>
+
+A(0) B (t) + B (t) A(0)
+
+>1
+
+k
+
+>
+η
+A(0) √ A(0) yX >
+k
+
+>
+η
+A(0) A(0) A(0) B (t) XX >
+k
+k
+> 1 (0) (0) >
+>
+η
+1 (0) (t) η 2
++ √ Xy > A(0) A(0)
+A B + Xy > A(0) A(0)
+A A
+yX >
+k
+k
+k
+k
+> 1 (0) (0) > (0) 1
+η2
+A A
+− Xy > A(0) A(0)
+A √ B (t) XX >
+k
+k
+k
+η
+> (t) > (0) > (0) (0) > 1 (0) (t)
+− √ XX B
+A B
+A
+A A
+k
+k
+> 1
+>
+> 1 (0) (0) >
+η2
+A A
+yX >
+− XX > B (t) √ A(0) A(0) A(0)
+k
+k
+k
+>
+>
+> 1 (0) (0) > (0) (t)
+η2
+A A
++ 2 XX > B (t) A(0) A(0) A(0)
+A B XX > .
+k
+k
+Now taking the limit as k → ∞, we reduce the above to
+>
+
+− B (t) A(0)
+
+lim ∇f (t+1) ∇f (t+1)
+
+>
+
+k→∞
+
+>1
+
+= M + ηZ > yX > − ηM XX >
++ ηXy > Z + η 2 Xy > yX > − η 2 Xy > ZXX >
+
+− ηXX > M − η 2 XX > Z > yX > + η 2 XX > M XX > .
+
+Hence, we conclude
+
+>
+
+>
+
+lim B (t+1) B (t+1) = lim ∇f (t+1) ∇f (t+1) ,
+
+k→∞
+
+k→∞
+
+which completes the proof by induction.
+In the following proposition, we extend the previous analysis to the case of two layer linear neural networks
+where both layers are trained for two steps of gradient descent.
+Proposition 4. Let f : Rd → R denote a two layer neural network of the form
+1
+f (x) = A √ Bx;
+k
+
+where A ∈ R1×k , B ∈ Rk×d . Let A(t) , B (t) and f (t) denote updated weights after t steps of gradient descent
+(0)
+on the dataset (X, y) ∈ Rd×n × R1×n with constant learning rate η > 0. If {Ai }ki=1 are i.i.d. random
+(0) 2
+
+variables E[Ai
+
+] = 1 and B (0) = 0,
+
+>
+
+lim B (2) B (2) = lim ∇f (2) ∇f (2)
+
+k→∞
+
+k→∞
+
+where ∇f (2) is the gradient of f (2) .
+22
+
+>
+
+;
+
+Proof. We prove the statement directly. The gradient descent updates proceed as follows:
+
+
+>
+η
+(t+1)
+(t)
+(t) 1
+(t)
+y − A √ B X X > B (t) ,
+A
+=A +√
+k
+k
+
+
+>
+η
+(t) 1
+(t+1)
+(t)
+(t)
+(t)
+y − A √ B X X> .
+B
+=B +√ A
+k
+k
+Thus, after 1 step of gradient descent, we have
+A(1) = A(0)
+
+>
+η
+B (1) = √ A(0) yX > .
+k
+
+;
+
+From the proof of Proposition 3, we have that
+>
+
+lim B (1) B (1) = lim B (1)
+
+k→∞
+
+>1
+
+k
+
+k→∞
+
+>
+
+A(0) A(0) B (1) ,
+
+and so, we define the matrix M to be:
+>
+
+M := lim B (1) B (1) .
+k→∞
+
+Next, after 2 steps of gradient descent, we have:
+
+
+>
+η
+(2)
+(1)
+(1) 1
+(1)
+A =A +√
+y − A √ B X X > B (1)
+k
+k
+>
+η
+η
+(0)
+> (1) >
+= A + √ yX B
+− A(0) B (1) XX > B (1)
+k
+k
+2
+>
+η3
+η
+= A(0) + yX > Xy > A(0) − 2 A(0) A(0) yX > XX > Xy > A(0) ;
+k
+k
+and
+B
+
+(2)
+
+
+
+η (1) >
+(1)
+(1) 1
+√
+√
+A
+B X X>
+y−A
+=B +
+k
+k
+>
+>
+2η
+η
+= √ A(0) yX > − A(0) A(0) B (1) XX >
+k
+k
+2η (1) η (0) > (0) (1)
+A B XX > .
+=√ B − A
+k
+k
+(1)
+
+>
+
+Thus, we simplify B (2) B (2) as follows:
+>
+>
+4η 2 (1) > (1)
+2η 2
+B
+B − √ B (1) A(0) A(0) B (1) XX >
+k
+k k
+>
+>
+>
+>
+>
+2η 2
+η2
+− √ XX > B (1) A(0) A(0) B (1) + 2 XX > B (1) A(0) A(0) A(0) A(0) B (1) XX > .
+k
+k k
+Taking the limit as k → ∞, we simplify the above expression to
+>
+
+B (2) B (2) =
+
+>
+
+lim B (2) B (2) = 4η 2 M + η 2 XX > M XX > .
+
+k→∞
+
+A key observation is that as k → ∞, the O
+
+of lim ∇f (2) ∇f (2)
+k→∞
+
+>
+
+1
+k
+
+
+
+and O
+
+1
+k2
+
+
+
+terms in A(2) will vanish in the evaluation
+
+since the gradient also contains an extra √1k term from f . Hence only the O(1) terms
+>
+
+given by A(0) will remain in the evaluation of lim ∇f (2) ∇f (2) . Using this observation, we have:
+k→∞
+
+lim ∇f (2) ∇f (2)
+
+>
+
+k→∞
+
+which by the expansion of B
+
+(2) >
+
+= lim B (2)
+k→∞
+
+>1
+
+k
+
+>
+
+A(2) A(2) B (2) = lim B (2)
+k→∞
+
+>1
+
+k
+
+>
+
+A(0) A(0) B (2) ,
+
+B (2) and the proof of Proposition 3, is equivalent to 4η 2 M +η 2 XX > M XX > .
+
+23
+
+The above results demonstrate that the ansatz holds for one-hidden-layer neural networks trained in
+isolation. We now prove the ansatz in the more general setting of deep, nonlinear fully connected networks
+by ensembling, or averaging over infinitely many networks. We present the proof of Theorem 1 below.
+Proof. For a matrix Aα ∈ Rc×d , we denote its p-th row by Aα,p . For a vector v ∈ Rd , we denote its i-th
+element by v(i). To simplify notation, we drop the subscript t if it is irrelevant (e.g., fixed) in an expression.
+We consider the right hand side of the desired equation. The gradient with respect to the input is given by
+cL
+φ
+∇x f (x) = QL
+
+XX
+
+`=1 k` k0
+
+L
+
+...
+
+X
+
+akL0 φ0 (WL,kL0 > φL−1 (z))
+
+k10
+
+0
+kL−1
+
+>
+0
+0
+· WL,kL0 (kL−1
+)φ0 (WL−1,kL−1
+φL−2 (x)) · · · W3,k30 (k20 ) · φ0 (W2,k20 > φ1 (x))
+
+· W2,k20 (k10 )φ0 (W1,k10 > x) · W1,k10 .
+Then,
+cL
+φ
+>
+∇x f (x)∇x f (x) = QL
+
+`=1 k`
+
+·
+
+X
+
+X
+
+0 ,k 00 k 0
+00
+kL
+L L−1 ,kL−1
+
+...
+
+X
+k10 ,k100
+
+
+
+
+
+>
+φ0 WL,kL0 > φL−1 (x) · · · φ0 W2,k20 > φ(W1 x) φ0 ((W1,k10 ) x)
+
+
+
+
+
+
+· φ0 WL,kL00 > φL−1 (x) · · · φ0 W2,k200 > φ(W1 x) φ0 ((W1,k100 )> x)
+0
+· akL0 WL,kL0 (kL−1
+) · · · W3,k30 (k20 )W2,k20 (k10 )
+
+00
+· akL00 WL,kL00 (kL−1
+) · · · W3,k300 (k200 )W2,k200 (k100 )
+
+· W1,k10 W1,k100 > .
+
+fL , . . . , W
+f2 ,
+By the gradient independence ansatz, we can generate new samples W
+lim
+
+k2 ,...,kL →∞
+
+h
+i
+>
+Ea ∇x f (x)∇x f (x) =
+
+lim
+
+k2 ,...,kL →∞
+
+cL
+φ
+Ea QL
+
+X
+
+X
+
+0 ,k 00 k 0
+00
+`=1 k` kL
+L L−1 ,kL−1
+
+...
+
+
+
+X
+k10 ,k100
+
+
+
+
+>
+· φ0 WL,kL0 > φL−1 (x) · · · φ0 W2,k20 > φ(W1 x) φ0 ((W1,k10 ) x)
+
+
+
+
+· φ0 WL,kL00 > φL−1 (x) · · · φ0 W2,k200 > φ(W1 x) φ0 ((W1,k100 )> x)
+0
+fL,k0 (kL−1
+f3,k0 (k20 )W
+f2,k0 (k10 )
+· akL0 W
+)···W
+3
+2
+L
+
+00
+fL,k00 (kL−1
+f3,k00 (k200 )W
+f2,k00 (k100 )
+· akL00 W
+)···W
+3
+2
+L
+
+· W1,k10 W1,k100 > .
+
+24
+
+Pulling factors outside of the limit,
+lim
+
+k2 ,...,kL →∞
+
+h
+i
+>
+Ea ∇x f (x)∇x f (x) =
+
+lim
+
+cL
+φ
+QL−1
+
+`=1 k`
+2
+1 X 0 
+φ WL,kL0 > φL−1 (x)
+lim
+kL →∞ kL 0
+kL
+X
+0
+0
+fL,k0 (kL−1
+fL,k0 (kL−1
+W
+)W
+)
+k2 ,...,kL−1 →∞
+
+L
+
+L
+
+0
+00
+kL−1
+,kL−1
+
+·
+
+X
+
+X
+
+...
+
+k10 ,k100
+
+0
+00
+kL−2
+,kL−2
+
+
+
+>
+>
+0
+φL−2 (x) · · · φ0 ((W1,k10 ) x)
+φ0 WL−1,kL−1
+
+
+
+
+>
+00
+· φ0 WL−1,kL−1
+φL−2 (x) · · · φ0 ((W1,k100 )> x)
+0
+fL−1,k0 (kL−2
+f3,k0 (k20 )W
+f2,k0 (k10 )
+·W
+)···W
+3
+2
+L−1
+
+00
+fL−1,k00 (kL−2
+f3,k00 (k200 )W
+f2,k00 (k100 )
+·W
+)···W
+3
+2
+L−1
+
+· W1,k10 W1,k100 > .
+ 
+2
+Note that by re-sampling, φ0 WL,kL0 > φL−1 (x)
+is independent of the remaining terms, and so we can
+apply the law of large numbers as kL → ∞ and split the expectation as follows.
+lim
+
+k2 ,...,kL →∞
+
+h
+i
+>
+Ea ∇x f (x)∇x f (x) =
+
+lim
+
+k2 ,...,kL−1 →∞
+
+EkL0
+
+
+
+φ
+
+0
+
+
+
+cL
+φ
+QL−1
+
+`=1 k`
+
+WL,kL0
+
+>
+
+2 
+φL−1 (x)
+
+"
+X
+
+EkL0
+
+0
+0
+fL,k0 (kL−1
+fL,k0 (kL−1
+W
+)W
+)
+L
+L
+
+0
+00
+kL−1
+,kL−1
+
+·
+
+X
+
+...
+
+0
+00
+kL−2
+,kL−2
+
+X
+k10 ,k100
+
+
+
+>
+>
+0
+φ0 WL−1,kL−1
+φL−2 (x) · · · φ0 ((W1,k10 ) x)
+
+
+
+
+>
+00
+· φ0 WL−1,kL−1
+φL−2 (x) · · · φ0 ((W1,k100 )> x)
+0
+fL−1,k0 (kL−2
+f3,k0 (k20 )W
+f2,k0 (k10 )
+·W
+)···W
+3
+2
+L−1
+
+00
+fL−1,k00 (kL−2
+f3,k00 (k200 )W
+f2,k00 (k100 )
+·W
+)···W
+3
+2
+L−1
+#
+
+· W1,k10 W1,k100 > .
+Evaluating the expectations above, we conclude:
+lim
+
+k2 ,...,kL →∞
+
+cφL−1
+QL−1
+k2 ,...,kL−1 →∞
+`=1 k`
+
+X
+X
+X 
+>
+>
+0
+·
+...
+φ0 WL−1,kL−1
+φL−2 (x) · · · φ0 ((W1,k10 ) x)
+
+h
+i
+>
+Ea ∇x f (x)∇x f (x) =
+
+lim
+
+0
+0
+00
+kL−1
+kL−2
+,kL−2
+
+k10 ,k100
+
+
+
+
+>
+0
+· φ0 WL−1,kL−1
+φL−2 (x) · · · φ0 ((W1,k100 )> x)
+0
+fL−1,k0 (kL−2
+f3,k0 (k20 )W
+f2,k0 (k10 )
+·W
+)···W
+3
+2
+L−1
+
+00
+fL−1,k00 (kL−2
+f3,k00 (k200 )W
+f2,k00 (k100 )
+·W
+)···W
+3
+2
+L−1
+
+· W1,k10 W1,k100 > .
+
+25
+
+Recursively applying this procedure yields
+h
+i c X
+φ
+>
+>
+lim
+Ea ∇x f (x)∇x f (x) =
+φ0 ((W1,k10 ) x)2 W1,k10 W1,k10 > .
+k2 ,...,kL →∞
+k1 0
+k1
+
+Taking the expectation with respect to x,
+
+h
+i
+1 X
+>
+W1,k10 W1,k10 > .
+Ex
+lim
+Ea ∇x f (x)∇x f (x)
+=
+k2 ,...,kL →∞
+k1 0
+k1
+
+B
+
+Methods
+
+Below, we provide a description of all datasets, models, and training methodology considered in this work.
+Validating the Deep Neural Feature Ansatz All neural networks in Fig. 2A have 5 hidden layers
+with 1024 hidden units per layer and ReLU activation. We use minibatch gradient descent with a learning
+rate of 0.1 and batch size 128 for 500 epochs and initialize the first layer weights according to a Gaussian
+distribution with mean 0 and standard deviation 10−4 . All networks used in Fig. 2B and Supplementary
+Fig. 8 have 5 hidden layers with 64 hidden units per layer and ReLU activation. We use minibatch gradient
+descent with a learning rate of 0.2 and batch size of 128 for 500 epochs and initialize the first layer weights
+according to a Gaussian distribution with mean 0 and standard deviation of 10−6 .
+Spurious features. For experiment in Fig. 3A, we constructed a training set of size 50000 concatenated
+CIFAR-10 and MNIST digits, and a corresponding test set of 10000 test images. The training and test data
+were generated from data loaders provided by PyTorch. We used 20% of the training samples were used
+for validation. For Fig. 3A and B, we trained a five-hidden-layer fully connected ReLU network with 64
+hidden units per layer using SGD with a learning rate of 0.2 and a mini-batch size of 128. We initialized
+first layer weights from a Gaussian with mean zero and standard deviation 10−4 . For Fig. 3C, we trained
+a two-hidden-layer fully connected ReLU network with 5 hidden unhits per layer using SGD for 500 epochs
+with a learning rate of 0.1 and a mini-batch size of 128. For all experiments, we train using the mean squared
+error (MSE) with one-hot labels for each of the classes.
+Grokking. The total number of training and validation samples used is 553 with 500 examples of airplanes
+and 53 examples of trucks. We use 800 examples per class from the PyTorch test set as test data. We set a
+small stars of pixels (8 pixels tall, 7 pixels wide) in the upper left corner to yellow (all 1s in the green and
+red channel) if the image is a truck and all 0s if the image is a plane. We use 80% of the 553 samples for
+training and 20% for validation. We train a two hidden layer fully connected ReLU network using Adam
+with a learning rate of 10−4 and batch size equal to dataset size. We initialize the weights of the first layer
+of the ReLU network according to a normal distribution with standard deviation 5 × 10−3 . We train RFMs
+updating only the diagonals of the feature matrix for three iterations with ridge regularization of 2.5 × 10−3
+and using the Laplace kernel as the base kernel function with a bandwidth of 10. We used ridge regularization
+to slow down training of RFMs to visualize how the feature matrix changes through iteration. We note that
+without regularization, the RFM gets 100% test accuracy within 1 iteration.
+Lottery Tickets. For all binary classification tasks on CelebA, we normalize all images to be on the unit
+sphere. We train 2-hidden layer ReLU networks with 1024 hidden units per layer using stochastic gradient
+descent (SGD) for 500 epochs with a learning rate of 0.1 and a mini-batch size of 128. We train using the
+mean squared error (MSE) with one-hot labels for each of the classes. Accuracy is reported as the argmax
+across classes. We split available training data into 80% training and 20% validation for hyper-parameter
+selection. We report accuracy on a held out test set provided by PyTorch [60]. In addition, since there can be
+large class imbalances in this data, we ensure that the training set and test set are balanced by limiting the
+26
+
+number of majority class samples to the same number of minority class samples. Given that these are higher
+resolution images, we limit the total number of training and validation examples per experiment to 50000
+(25000 per class). When re-training networks after masking to the top 2% of pixels with highest intensity
+in the diagonal of the first layer NFM, we re-initialize networks of the same architecture using the default
+PyTorch initialization scheme.
+RFMs trained on CelebA. For the CelebA tasks in Appendix Fig. 12, we train RFMs for 1 iteration,
+use a ridge regularization term of 10−3 , and average the gradient outer product of at most 20000 examples.
+All RFMs use Laplace kernels as the base kernel and use a bandwidth parameter of L = 10. We solve kernel
+ridge regression exactly via the solve function in numpy [84]. We use the same training, validation, and test
+splits considered in the lottery ticket experiments.
+RFMs, neural networks, NTK, and Laplace kernels on SVHN. In Appendix Fig. 13A, we train
+2-hidden layer ReLU networks with 1024 hidden units per layer using stochastic gradient descent (SGD) for
+500 epochs with a learning rate of 0.05 and a mini-batch size of 100. We train using the mean squared error
+(MSE) with one-hot labels for each of the classes. Accuracy is reported as the argmax across classes. We
+train RFMs for 5 iterations and average the gradient outer product of at most 20000 examples. We also
+center gradients during computation of RFMs by subtracting the mean of the gradients before computing
+the average gradient outer product. RFMs and Laplace kernels used all have a bandwidth parameter of
+10. We compare with the NTK of a 2-hidden layer ReLU network. For all kernels, we solve kernel ridge
+regression with ridge term of 10−3 via the solve function in numpy [84]. The test accuracy for RFMs in
+Fig. 13A is given by training a 1-hidden layer NTK with ridge regularization of 10−2 on the feature matrix
+selected from the last iteration of training, which resulted in the best validation accuracy.
+RFMs, neural networks, NTK, and Laplace kernels on low rank polynomial regression. In
+Appendix Fig. 13B and C, we consider the low rank polynomials from [85] and [20]. We use 1000 examples
+for training and 10000 samples for testing. Following the setup of [85], we sample training inputs from a
+Rademacher distribution in 30 dimensions and add random noise (see Appendix Fig. 13B). The labels are
+generated by the product of the first two coordinates of the inputs without noise. We train a 1 hidden layer
+neural network for 1000 epochs using full batch gradient descent with a learning rate of .1 and initialize the
+first layer with standard deviation 10−3 so as to mitigate the effect of the initialization. We train RFMs
+with no ridge term and set the base kernel function as the Laplace kernel with bandwidth 10. We note the
+neural network was able to interpolate the training data and achieved a training R2 of 1.
+For the second low rank experiment in Appendix Fig. 13C, we sample inputs, x, according to a 10
+dimensional isotropic Gaussian distribution and sample a fixed vector, u, on the unit sphere in 10 dimensions.
+The targets are given by g(uT x) where g(z) = He2 (z) + He4 (z) where He2 , He4 are the second and fourth
+probabilist’s Hermite polynomials. We train a 1 hidden layer neural network using full batch Adam [40] with
+a learning rate of 10−2 and use the default PyTorch initialization. We train RFMs with no ridge term and
+set the base kernel function as the Laplace kernel with bandwidth 10. We note the neural network was able
+to nearly interpolate the training data within 1000 epochs and achieved a training R2 of 0.971.
+121 datasets from [21]. We first describe the experiments for 120 of the 121 datasets with fewer than
+130000 examples since we used EigenPro [52] to train kernels on the largest dataset. For all kernel methods
+(RFMs, Laplace kernel and NTK), we grid search over ridge regularization from the set {10, 1, .1, .01, .001}.
+We grid search over 5 iterations for RFMs and used a bandwidth of 10 for all Laplace kernels. For NTK
+ridge regression experiments, we grid search over NTKs corresponding to ReLU networks with between 1
+and 5 hidden layers. For the dataset with 130000 samples, we use EigenPro to train all kernel methods and
+RFMs. We run EigenPro for at most 50 iterations and select the iteration with best validation accuracy
+for reporting test accuracy. For small datasets (i.e., those with fewer than 5000 samples), we grid search
+over updating just the diagonals of M and updating the entire matrix M . Lastly, for all kernel methods
+and RFMs, we grid search over normalizing the data to the unit sphere. We note that there is one dataset
+(balance-scale), which had a data point with norm 0, and so we did not grid search over normalization for
+this dataset.
+
+27
+
+Tabular data benchmark from [27]. We used the repository from [27] at https://github.com/
+LeoGrin/tabular-benchmark, modifying the code as needed to incorporate our method. On all datasets,
+we grid search over 5 iterations of RFM with the Laplace kernel, solving kernel regression in closed form at
+all steps. This benchmark consists of 20 medium regression datasets (without categorical variables), 3 large
+regression datasets (without categorical variables), 15 medium classification datasets (without categorical
+variables), 4 large classification datasets (without categorical variables), 13 medium classification datasets
+(with categorical variables), 5 large regression datasets (with categorical variables), 7 medium classification
+datasets (with categorical variables), and 2 large classification datasets (with categorical variables). Following the terminology from [27], “medium” refers to datasets with at most 10000 training examples and
+“large” refers to those with more than 10000 training examples. In general, we grid-searched over ridge
+regularization parameters in {10−4 , 10−3 , 10−2 , 10−1 , 1} with fixed bandwidth L = 10. For regression, we
+centered the labels and scaled their variance to 1. On large regression datasets, we also optimized for
+bandwidths over {1, 5, 10, 15, 20}. We searched over two target transformations - the log transform (b
+y =
+|y| log(1 + |y|)) and sklearn.preprocessing.QuantileTransformer. In both cases, we inverted the transform before testing. We also searched over data transformations - sklearn.preprocessing.StandardScaler
+and sklearn.preprocessing.QuantileTransformer. We also optimized for the use of centering/not centering the gradients in our computation, and extracting just the diagonal of the feature matrix. For non-kernel
+methods, we compare to the metrics reported in [27]. For classification, we report the average accuracy
+across the random iterations in each sweep (including random train/val/test splits). For regression, the
+average R2 is reported. The reported test score is the average performance of the model with the highest
+average validation performance.
+We next provide a description of all metrics considered in the tabular benchmarks.
+Friedman Rank. To compute Friedman rank, we rank classifiers in order of performance (e.g. the top
+performer gets rank 1) for each dataset and then average the ranks. In the original results of [21], certain
+classifiers were missing performance values. To compute the Friedman rank, the authors of [21] impute such
+missing entries via the average classifier performance for this data. We provide code for computing the
+Friedman rank that replicates the ranks provided in the original work of [21].
+Average Accuracy. Average accuracy is just the average over all available accuracies across datasets. In
+this case, missing accuracies are not imputed for the average and are simply dropped.
+Percentage of Maximum Accuracy (PMA). An average over the percentage of the best classifier
+accuracy achieved by a given model across all datasets.
+P90/P95. An average over all datasets for which a classifier achieves within 90%/95% of the accuracy of
+the best model.
+Average Distance to Minimum (ADTM). This metric normalizes for variance in the hardness of
+different datasets. Let
+ xij be the performance of method j for dataset i, the ADTM for method j is defined
+x −min x
+
+as ADTMj = Avgi ijmaxj xjij ij . Note ADTM ∈ [0, 1], with 1 indicating a method is the best among all
+methods in the collection, and 0 indicating a method is the worst.
+
+C
+
+Background on Kernel Ridge Regression
+
+We here provide a brief review of kernel ridge regression [71]. Given a dataset {(xi , yi )}ni=1 ⊂ Rd × R and a
+Hilbert space, H, kernel ridge regression constructs an non-parametric estimator given by
+fbn,λ = argmin
+f ∈H
+
+n
+X
+2
+(f (xi ) − yi )2 + λ kf kH ;
+i=1
+
+28
+
+(2)
+
+where λ ≥ 0 is referred to as the ridge regularization parameter. Note this is an infinite dimensional
+optimization problem in a Reproducing Kernel Hilbert Space, H, corresponding to a positive semi-definite
+kernel function K. By virtue of the Representer theorem [86], this problem has a unique solution in the span
+of the data given by
+fbn,λ =
+
+n
+X
+
+α
+bi K(x, xi )
+
+where α
+b = y(K(X, X) + λIn )−1 ;
+
+(3)
+
+i=1
+
+where K(X, X)ij = K(xi , xj ) and y ∈ R1×n . Naively, this involves solving a n × n linear system, which can
+be typically solved in closed form for n ≤ 100, 000. For n > 100, 000, we apply the EigenPro solver [52] to
+approximately solve kernel regression via early-stopped, preconditioned-SGD that can run on the GPU. For
+λ → 0+ , we recover the pseudo-inverse solution α
+b = yK(X, X)† . For multi-class and multi-variate problems,
+yi are vector valued and we consider each class/target variable as a separate problem.
+
+D
+
+Kernel alignment and gradient outer product
+
+To improve kernel selection for supervised learning, a line of research [18, 19, 77] considered selecting a kernel
+or a combination of kernels to maximize alignment with the following, ideal kernel, function.
+Definition 1. Suppose data (x, f (x)) ∈ Rd × R are generated by a target function f (x). Then, the ideal
+kernel is K ∗ (x, z) = f (x)f (z).
+If one knows the target function f beforehand, then the ideal feature map is ψ(x) = f (x), as the predictor
+1T ψ(x) will recover the target value exactly (assuming no label noise). Further, in the Bayesian setting,
+the ideal kernel averaged over the distribution of target functions will be optimal [37]. We now showcase a
+benefit of the expected gradient outer product, M , by demonstrating that regression with a Mahalanobis
+kernel using M will recover the ideal kernel when the target function is linear.
+Proposition 5. Let x ∈ Rd have density ρ, let β ∈ Rd , and consider the linear model, i.e., f (x) = β T x.
+For z, z 0 ∈ R, let KM (z, z 0 ) = z T M z 0 with M = Ex [∇f (x)∇f (x)T ]. Then, KM = K ∗ .
+Proof. Note ∇f (x) = β for all x. Hence, M = ββ T , and KM (z, z 0 ) = z T ββ T z 0 = f (z)f (z 0 ) = K ∗ (z, z 0 ).
+Moreover, the expected gradient outer product will provably reduce the sample complexity when the
+target function depends on only a few relevant directions in the data, as implied by the following proposition.
+Proposition 6. Let x ∈ Rd have density ρ and let the target function f ∗ : Rd → R be a polynomial with
+ degree
+p and rank r, i.e., f (x) = g(U x) where U ∈ Rr×d and g : Rr → R. Let M = Ex ∇f ∗ (x)∇f ∗ (x)T ∈ Rd×d .
+Then, there exists a fixed polynomial kernel such that kernel ridge regression on the transformed data
+1
+(M 2 X, y) has the minimax sample dependence on rank, O(rp ).
+Proof of Proposition 6. The gradient of the target function in directions orthogonal to the target subspace
+U is 0, as the function does not vary in these directions. Thus, ∇f ∗ (x) is in the span of U . Hence, for any
+x0 ∈ Rd , as
+
+
+M x0 = Ex∈XN ∇f ∗ (x)∇f ∗ (x)T x0 ,
+1
+
+we have that M x0 is also in the span of U . Therefore, the transformed data M 2 X lies in an r-dimensional
+subspace and has an equivalent representation in an r-dimensional coordinate space. Namely, for all i, j ∈ [d],
+there exists αi , αj ∈ Rr such that kxi − xj k = kαi − αj k. Further, the degree of the target function does
+not change under linear transformation or rotation. The final bound follows from the generalization error
+bound of linear regression for kernel ridge regression with a polynomial kernel of degree r.
+Remarks. This result is in contrast to using a fixed kernel for which Ω(dp ) samples are required to
+achieve better error than the trivial 0-function by kernel ridge regression [26]. While the above propositions
+assume we have knowledge of the expected gradient outer product of the target function, we note that related
+algorithms are optimal, even when the expected gradient outer product has not been estimated exactly. For
+29
+
+example, kernel ridge regression using a Mahalanobis kernel with M set to the neural feature matrix after 1
+step of gradient descent gives the optimal dependence on the rank r under certain conditions on the target
+function [20]. We note that a related iterative procedure using kernel smoothers to simultaneously estimate
+a predictor and gradients achieves minimax optimality for low-rank function estimation [32].
+
+30
+
+A
+
+B
+
+Correlation between Average gradient outer product and Trained NFM
+
+Correlation between Initial NFM and Trained NFM
+
+Layer
+
+Smiling
+
+Glasses
+
+Rosy
+Cheeks
+
+5 o’clock
+Shadow
+
+Necktie
+
+SVHN
+
+Layer
+
+Smiling
+
+Glasses
+
+Rosy
+Cheeks
+
+5 o’clock
+Shadow
+
+Necktie
+
+SVHN
+
+1
+
+0.9977
+
+0.9892
+
+0.9907
+
+0.9926
+
+0.9704
+
+0.9519
+
+1
+
+0.0003
+
+0.0004
+
+0.0004
+
+0.0004
+
+0.0006
+
+0.0095
+
+2
+
+0.9891
+
+0.9837
+
+0.9920
+
+0.9584
+
+0.9199
+
+0.8642
+
+2
+
+0.1662
+
+0.1614
+
+0.1398
+
+0.1702
+
+0.2426
+
+0.3324
+
+3
+
+0.9415
+
+0.6936
+
+0.8734
+
+0.8784
+
+0.9429
+
+0.7739
+
+3
+
+0.2069
+
+0.1555
+
+0.1800
+
+0.1814
+
+0.1890
+
+0.3868
+
+4
+
+0.9723
+
+0.7316
+
+0.7765
+
+0.9225
+
+0.9012
+
+0.7624
+
+4
+
+0.2028
+
+0.2011
+
+0.2226
+
+0.1962
+
+0.1802
+
+0.4316
+
+5
+
+0.9805
+
+0.9927
+
+0.9781
+
+0.9618
+
+0.8170
+
+0.5952
+
+5
+
+0.1793
+
+0.1665
+
+0.1896
+
+0.1939
+
+0.2016
+
+0.3787
+
+Figure 8: (A) The correlation between the average gradient outer product and the trained NFM for each
+layer in five-hidden-layer ReLU fully connected networks trained on 6 image classification tasks from CelebA
+and SVHN. To compute the trained NFM, we subtract the layer weights at initialization from the final
+weights before computing the Gram matrix. (B) The correlation between initial NFM and trained NFM for
+each layer in five-hidden-layer ReLU fully connected networks trained on 6 image classification tasks from
+CelebA and SVHN.
+
+31
+
+Effect of Activation Function on Deep Neural Feature Ansatz across 121 Tabular Datasets
+1
+0.9
+
+Pearson Correlation
+
+0.8
+0.7
+0.6
+0.5
+0.4
+0.3
+0.2
+0.1
+0
+
+Layer 1
+
+Layer 2
+
+Layer 3
+Sigmoid
+
+Sine
+
+Tanh
+
+Layer 4
+
+Layer 5
+
+Leaky ReLU
+
+Figure 9: The correlation between the average gradient outer product and the trained NFM for each layer
+in five-hidden-layer, width 64 fully connected networks trained on 121 tabular classification tasks using the
+Adam optimizer with learning rate of 10−4 and default initialization scheme from PyTorch across sigmoid,
+sine, hyperbolic tangent, and leaky ReLU activation. To compute the trained NFM, we subtract the layer
+weights at initialization from the final weights before computing the Gram matrix. For all activations across
+all layers, median correlation is above .65.
+
+32
+
+Effect of Network Width on Deep Neural Feature Ansatz across 121 Tabular Datasets
+1
+0.9
+
+Pearson Correlation
+
+0.8
+0.7
+0.6
+0.5
+0.4
+0.3
+0.2
+0.1
+0
+
+Layer 1
+
+Layer 2
+Width 64
+
+Width 128
+
+Width 256
+
+Layer 3
+Width 512
+
+Width 1024
+
+Figure 10: The correlation between the average gradient outer product and the trained NFM for each layer in
+five-hidden-layer ReLU fully connected networks trained on 121 tabular classification tasks using the Adam
+optimizer with learning rate of 10−4 and default initialization scheme from PyTorch across widths in the
+range {64, 128, 256, 512, 1024}. We observe that lower width leads to higher correlation. To compute the
+trained NFM, we subtract the layer weights at initialization from the final weights before computing the
+Gram matrix.
+
+33
+
+Effect of Initialization on Deep Neural Feature Ansatz across 121 Tabular Datasets
+1
+0.9
+
+Pearson Correlation
+
+0.8
+0.7
+0.6
+0.5
+0.4
+0.3
+0.2
+0.1
+0
+Std. 0.1
+
+Std. 1E-2
+
+Init 1E-4
+
+Std. 1E-6
+
+Std. 1E-8
+
+Figure 11: The correlation between the average gradient outer product and the trained NFM for the first
+layer in 1-hidden-layer, width 256 ReLU fully connected networks trained on 121 tabular classification tasks
+using the Adam optimizer with learning rate of 10−4 using an initialization scheme of Gaussian with mean
+0 and standard deviation in the range {10−1 , 10−2 , 10−4 , 10−6 , 10−8 }. To compute the trained NFM, we
+subtract the layer weights at initialization from the final weights before computing the Gram matrix. We
+observe that lower initialization scheme leads to higher correlation.
+
+34
+
+Task
+
+Lipstick
+
+Eyebrows
+
+5 o’clock shadow
+
+Necktie
+
+Smiling
+
+Rosy Cheeks
+
+Correlation
+
+0.999
+
+0.999
+
+0.999
+
+0.999
+
+0.999
+
+0.999
+
+Task
+
+Glasses
+
+Mustache
+
+Goatee
+
+Hat
+
+Blonde
+
+Male
+
+0.999
+
+0.999
+
+0.999
+
+0.995
+
+0.997
+
+0.999
+
+First Layer NFM
+(Top Eigenvector)
+
+RFM
+Feature Matrix:
+
+First Layer NFM
+(Top Eigenvector)
+
+RFM Feature Matrix
+(Top Eigenvector)
+
+Correlation
+
+Figure 12: The top eigenvector of the first layer NFM from a two-hidden-layer, 1024 width ReLU network
+and from RFM feature matrices visually highlight similar features across 12 CelebA classification tasks.
+These top eigenvectors are highly correlated (Pearson correlation greater than 0.99).
+
+35
+
+A
+
+SVHN Data Samples
+
+Diagonals of Feature Matrices
+
+B
+
+Problem Setting
+30
+
+<latexit sha1_base64="jZfMtTUptkZMqB0y4/Mc4A0vWQ8=">AAACbnicbVHbbhMxEPUul5bllhaJByrEiIgoiBLthnKREFIFL/CCCiJtpTiNvM5sY9XrXdle1NTavPGDvPENvPAJeJMIQctIIx2fmTMeH6elFMbG8Y8gvHT5ytW19WvR9Rs3b91ubWzum6LSHAe8kIU+TJlBKRQOrLASD0uNLE8lHqQn75r6wVfURhTqi52VOMrZsRKZ4Mx6atz61jkDKhRQ9zTZhoTWR+5ZXAM1Igdq8dS6z2yCOeNT1J6mUecU3sAZPAGKpRGyUDCfv57P/5yWypzZKWfSfay7C5xmLq63odd/Dh8e+zEQdWbNnHHisw/jVjvuxYuAiyBZgTZZxd649Z1OCl7lqCyXzJhhEpd25Ji2gkusI1oZLBk/Ycc49FCxHM3ILeyq4ZFnJpAV2qeysGD/VjiWGzPLU9/Z7G7O1xryf7VhZbNXIydUWVlUfHlRVkmwBTTew0Ro5FbOPGBcC78r8CnTjFv/Q5E3ITn/5Itgv99LXvR2Pu20d9+u7FgnW+Qh6ZKEvCS75D3ZIwPCyc9gI7gXbAW/wrvh/fDBsjUMVpo75J8Iu78BnXG2dA==</latexit>
+
+z 2 { 1, 1}
+
+Performance Comparison
+
+RFM Feature Matrix
+
+First Layer NFM
+
+Feature Matrix Comparison
+Ground Truth Feature Matrix
+
+First Layer NFM
+
+y = z1 z2
+
+Problem Setting
+<latexit sha1_base64="DljETWwqsOeXmtrHbufiuh4WcCY=">AAACdXicbZFda9swFIZl76Od95W2N4My0JotpHSkdgn7uBiU7aa7Gd3WtIU4DbJynIrKspGOS4LwP9iv213/Rm96OyXxaNfugODled+DdI6SQgqDYXjh+ffuP3i4tPwoePzk6bPnjZXVQ5OXmkOP5zLXxwkzIIWCHgqUcFxoYFki4Sg5+zLzj85BG5GrA5wWMMjYWIlUcIYODRu/WiWNhaJxxvCUM2l/Vif2Y0XjOGhNrp0ksT+cEYXOMSK7jn+r2otAasPqLf266Tpp0JrST3TcLk8O6GTTyRhhgnYPquHOX7h1A3ZrOGw0w044L3pXRLVokrr2h43f8SjnZQYKuWTG9KOwwIFlGgWXUAVxaaBg/IyNoe+kYhmYgZ1vraJvHBnRNNfuKKRzerPDssyYaZa45GxCc9ubwf95/RLTDwMrVFEiKL64KC0lxZzOvoCOhAaOcuoE41q4t1J+yjTj6D4qcEuIbo98VxzudKJ3ne73bnP3c72OZbJONkibROQ92SV7ZJ/0CCeX3gvvlbfhXfkv/dd+axH1vbpnjfxT/vYfZOi5mQ==</latexit>
+
+Feature Matrix Comparison
+Ground Truth Feature Matrix
+
+First Layer NFM
+
+x 2 R10 ⇠ N (0, I)
+
+y = g(uT x) = He2 (uT x) + He4 (uT x)
+
+84.68 ± 0.13
+
+Fully Connected Network
+
+84.36 ± 0.51
+
+NTK
+
+79.39 ± 0.08
+
+Laplace Kernel
+
+74.88 ± 0.16
+
+Performance Comparison
+
+⇠ Rademacher
+
+u 2 S9
+
+Test Accuracy (%)
+
+RFM Feature Matrix
+
+x = z + ✏ ; ✏ ⇠ N (0, .25I)
+
+C
+
+Model
+RFM (NTK)
+
+Model
+
+Test R2
+
+RFM (5 Iterations)
+
+0.997
+
+RFM (1 Iteration)
+
+0.983
+
+Fully Connected Network
+
+0.951
+
+NTK
+
+0.805
+
+Laplace Kernel
+
+0.495
+
+Performance Comparison
+RFM Feature Matrix
+Model
+
+Test R2
+
+RFM (5 Iterations)
+
+0.941
+
+RFM (1 Iteration)
+
+0.915
+
+Laplace Kernel
+
+0.481
+
+NTK
+
+0.402
+
+Fully Connected Network
+
+0.327
+
+Figure 13: Comparison of first layer NFM features and RFM features and performance between two-hiddenlayer, 1024 width ReLU fully connected networks and RFMs. (A) (Left) Samples from the SVHN dataset
+in which the goal is to identify the center digit from a view of potentially many digits. (Center) Upon
+visualizing the diagonals of the feature matrices of RFMs and deep networks, we observe that these models
+learn to select the center digit. (Right) By selecting the center digit, RFMs and deep networks provide a
+10% increase in test accuracy over Laplace kernels and a 5% increase in test accuracy over NTKs. (B)
+(Left) We consider the low rank setup from [85] in which the targets, y, are generated as a product of the
+first two coordinates of Rademacher random variables z. (Center) Since we know the target function, we
+can compare the ground truth feature matrix against the first layer NFM of a 1 hidden layer ReLU fully
+connected network and the RFM feature matrix. We observe that both models learn to select the top two
+coordinates. (Right) The performance of RFMs and neural networks far exceeds of NTKs and Laplace
+kernels since these methods learn to select relevant coordinates for prediction. (C) (Left) The low rank
+setup from [20] in which the targets, y are generated as a function of a projection of the input x onto a
+1 dimensional subspace. Here, u is on the unit sphere in 10 dimensions and He2 , He4 denote the second
+and fourth probabilist’s Hermite polynomials. (Center) While RFMs learn to accurately approximate the
+ground truth gradient outer product, fully connected networks require additional training modifications, as
+discussed in [20]. (Right) As they learn the relevant subspace, RFMs far outperform 1 hidden layer ReLU
+fully connected networks, NTKs, and the Laplace kernel.
+
+36
+
+Lottery Tickets and RFMs
+Task
+
+Glasses
+
+Mustache
+
+Goatee
+
+Eyebrows
+
+Rosy Cheeks
+
+Smiling
+
+Thresholded RFM Features
+Percent of Pixels Remaining
+
+1.42%
+
+1.66%
+
+3.40%
+
+1.44%
+
+2.43%
+
+1.76%
+
+RFM Accuracy
+
+90.92%
+
+88.15%
+
+89.40%
+
+74.36%
+
+86.66%
+
+89.62%
+
+RFM-T Accuracy
+
+94.06%
+
+91.32%
+
+91.19%
+
+78.11%
+
+88.72%
+
+91.24%
+
+Figure 14: Connections between lottery tickets in deep networks and RFMs. The diagonals of the feature
+matrices of RFMs trained on CelebA are sparse, thereby indicating that only a subset of coordinates is used
+for prediction. Such sparsity suggests that we can threshold to very few pixels while still minimally affecting
+performance. Indeed, re-training RFMs upon thresholding to less than 3.5% of total pixels in CelebA tasks
+consistently improves performance for these tasks.
+
+A
+
+CIFAR10-MNIST classification with RFMs
+
+B
+
+Concatenated CIFAR10-MNIST Samples
+
+Lipstick classification with RFMs
+
+Diagonal of RFM Feature Matrix:
+Corruption
+
+Diagonal of RFM Feature Matrix
+
+Mask
+
+Corrupted
+Samples
+
+Test Acc.
+
+None
+
+90.71%
+
+Lips
+(1260 Pixels)
+
+84.69%
+
+Eyes
+(477 Pixels)
+
+51.65%
+
+Figure 15: RFMs accurately capture simplicity biases of deep fully connected networks. (A) We train RFMs
+on a dataset similar to that from [73] in which we concatenate images of CIFAR-10 objects with unique digits
+from MNIST. Upon visualizing the diagonals of the feature matrices of RFMs, we observe that the model
+learns to mask the CIFAR-10 image and focus on the MNIST digit for prediction. (B) The diagonal of the
+feature matrix for an RFM trained on lipstick classification unusually indicates that eyes are used as a key
+feature. We thus construct a mask based on the top RFM features and replace the eyes of all test samples
+with those of a single individual. The trained RFM does 39.06% worse on these corrupted samples. On the
+other hand, replacing the lips of all test samples with those from the same individual leads to only a minor,
+6.02%, decrease in accuracy.
+
+37
+
+A
+
+Accuracy (%) across large classification datasets from Grinsztajin et al. 2022
+
+B
+
+Dataset
+
+RFM
+
+XG Boost Gradient Boosting Tree Resnet
+
+SAINT
+
+MLP
+
+FT Transformer
+
+MiniBooNE
+
+94.97
+
+94.47
+
+94.14
+
+94.61
+
+94.32
+
+94.32
+
+94.56
+
+HIGGS
+
+72.44
+
+72.87
+
+72.55
+
+72.39
+
+72.75
+
+71.15
+
+73.13
+
+Covertype
+
+94.10
+
+89.74
+
+89.76
+
+89.39
+
+89.59
+
+87.43
+
+90.69
+
+Jannis
+
+80.68
+
+79.56
+
+79.47
+
+78.59
+
+79.77
+
+76.45
+
+79.74
+
+C
+
+ADTM
+PMA
+Friedman
+rank
+
+RFM
+
+FT
+MLP Transformer
+
+83.84
+
+83.63
+
+83.28
+
+83.31
+
+81.13
+
+82.62
+
+0.810
+0.991
+± 0.017
+
+0.762
+0.990
+± 0.014
+
+0.641
+0.986
+± 0.013
+
+0.555 0.286 0.458 0.089
+0.986 0.967 0.975 0.959
+± 0.010 ± 0.029 ± 0.026 ± 0.030
+
+0.549
+0.977
+± 0.026
+
+2.39
+
+2.63
+
+3.95
+
+4.24
+
+4.24
+
+81.81
+
+6.05
+
+82.43
+
+5.13
+
+RFM
+
+XGBoost
+
+Diamonds
+
+0.948
+
+0.948
+
+0.947
+
+0.941
+
+0.945
+
+0.945
+
+NYC Taxi Green Dec. 2016 0.569
+
+0.629
+
+0.624
+
+0.247
+
+0.534
+
+0.120
+
+0.307
+
+0.307
+
+0.119
+
+0.289
+
+0.117
+
+D
+
+Random
+XG Boost Gradient Boosting Tree Forest Resnet SAINT
+
+7.37
+
+Gradient Boosting
+FT
+Tree
+Resnet SAINT Transformer
+
+Dataset
+
+Year
+
+Metrics across all classification datasets from Grinsztajin et al. 2022
+
+Metric
+Average
+Accuracy (%)
+
+R2 across large regression datasets from Grinsztajin et al. 2022
+
+Metrics across all regression datasets from Grinsztajin et al. 2022
+RFM
+
+Random
+XGBoost Gradient Boosting Tree Forest Resnet
+
+SAINT
+
+FT Transformer
+
+0.776
+
+0.780
+
+0.771
+
+0.758
+
+0.770
+
+0.744
+
+0.701
+0.823
+0.984
+0.988
+± 0.031 ± 0.023
+
+0.534
+0.974
+± 0.037
+
+0.322
+0.489
+0.572
+0.949
+0.928
+0.970
+± 0.083 ± 0.173 ± 0.042
+
+0.504
+0.919
+± 0.203
+
+3.00
+
+4.00
+
+5.52
+
+4.52
+
+Metric
+Average
+R2
+ADTM
+PMA
+Friedman
+rank
+
+0.334
+
+2.13
+
+0.749
+
+4.52
+
+4.30
+
+Figure 16: Performance of RFMs, XGBoost, Gradient Boosting Trees, Random Forests, ResNets, Transformers (SAINT and FT), and fully connected networks (MLPs) from [27]. Our method used 3600 hours
+in total, while all other methods used 20000 hours for tuning, as reported in [27]. Results from all models
+other than RFMs are reported from the tables provided by [27]. All metrics and training details are outlined
+in Methods. Large tasks have 50000 training examples except for Jannis (40306 examples) and Diamonds
+(37758 examples). The medium tasks have at most 10000 samples. We show (A) average accuracy on large
+classification tasks and (B) average R2 on large regression tasks. We compare model performance through
+commonly used metrics across all datasets for (C) classification, and (D) regression.
+
+n-train
+
+data-keyword
+
+FT Transformer
+
+GradientBoostingTree
+
+RandomForest
+
+Resnet
+
+SAINT
+
+XGBoost
+
+ours
+
+best method
+
+4547.0
+
+wine-quality
+
+-
+
+0.458
+
+0.504
+
+-
+
+-
+
+0.498
+
+0.497
+
+RandomForest
+
+5457.0
+
+isolet
+
+-
+
+-
+
+-
+
+-
+
+-
+
+-
+
+0.868
+
+ours
+
+5734.0
+
+cpu-act
+
+-
+
+0.985
+
+0.983
+
+-
+
+-
+
+0.986
+
+0.986
+
+XGBoost
+
+7056.0
+
+sulfur
+
+-
+
+0.806
+
+0.859
+
+-
+
+-
+
+0.865
+
+0.913
+
+ours
+
+7484.0
+
+Brazilian-houses
+
+-
+
+0.996
+
+0.993
+
+-
+
+-
+
+0.998
+
+0.938
+
+XGBoost
+
+9625.0
+
+Ailerons
+
+-
+
+0.843
+
+0.839
+
+-
+
+-
+
+0.844
+
+0.841
+
+XGBoost
+
+9752.0
+
+MiamiHousing2016
+
+-
+
+0.924
+
+0.924
+
+-
+
+-
+
+0.936
+
+0.934
+
+XGBoost
+
+10000.0
+
+Bike-Sharing-Demand
+
+-
+
+0.69
+
+0.687
+
+-
+
+-
+
+0.695
+
+0.689
+
+XGBoost
+
+10000.0
+
+california
+
+-
+
+0.846
+
+0.83
+
+-
+
+-
+
+0.853
+
+0.867
+
+ours
+
+10000.0
+
+diamonds
+
+-
+
+0.945
+
+0.945
+
+-
+
+-
+
+0.946
+
+0.945
+
+XGBoost
+
+10000.0
+
+elevators
+
+-
+
+0.863
+
+0.841
+
+-
+
+-
+
+0.908
+
+0.923
+
+ours
+
+10000.0
+
+fifa
+
+-
+
+0.663
+
+0.655
+
+-
+
+-
+
+0.668
+
+0.653
+
+XGBoost
+
+10000.0
+
+house-16H
+
+-
+
+0.541
+
+0.486
+
+-
+
+-
+
+0.548
+
+0.489
+
+XGBoost
+
+10000.0
+
+house-sales
+
+-
+
+0.884
+
+0.871
+
+-
+
+-
+
+0.887
+
+0.883
+
+XGBoost
+
+10000.0
+
+houses
+
+-
+
+0.84
+
+0.829
+
+-
+
+-
+
+0.852
+
+0.864
+
+ours
+
+10000.0
+
+medical-charges
+
+-
+
+0.979
+
+0.979
+
+-
+
+-
+
+0.979
+
+0.979
+
+GradientBoostingTree
+
+10000.0
+
+nyc-taxi-green-dec-2016
+
+-
+
+0.554
+
+0.563
+
+-
+
+-
+
+0.553
+
+0.532
+
+RandomForest
+
+10000.0
+
+pol
+
+-
+
+0.99
+
+0.989
+
+-
+
+-
+
+0.99
+
+0.991
+
+ours
+
+10000.0
+
+superconduct
+
+-
+
+0.905
+
+0.909
+
+-
+
+-
+
+0.911
+
+0.911
+
+ours
+
+10000.0
+
+year
+
+-
+
+0.271
+
+0.241
+
+-
+
+-
+
+0.282
+
+0.303
+
+ours
+
+37758.0
+
+diamonds
+
+0.945
+
+0.947
+
+-
+
+0.941
+
+0.945
+
+0.948
+
+0.948
+
+ours
+
+50000.0
+
+nyc-taxi-green-dec-2016
+
+0.12
+
+0.624
+
+-
+
+0.247
+
+0.534
+
+0.629
+
+0.569
+
+XGBoost
+
+50000.0
+
+year
+
+0.117
+
+0.307
+
+-
+
+0.119
+
+0.289
+
+0.307
+
+0.334
+
+ours
+
+Table 2: Regression R2 without categorical variables.
+
+38
+
+n-train
+
+data-keyword
+
+FT Transformer
+
+GradientBoostingTree
+
+MLP
+
+RandomForest
+
+Resnet
+
+SAINT
+
+XGBoost
+
+ours
+
+best method
+
+1787.0
+
+wine
+
+77.54
+
+78.77
+
+77.62
+
+78.96
+
+77.95
+
+77.09
+
+79.85
+
+80.67
+
+ours
+
+2220.0
+
+phoneme
+
+85.28
+
+86.78
+
+84.95
+
+88.55
+
+86.21
+
+85.58
+
+86.48
+
+88.16
+
+RandomForest
+
+3631.0
+
+kdd-ipums-la-97-small
+
+88.96
+
+88.38
+
+87.95
+
+87.95
+
+88.07
+
+89.02
+
+88.26
+
+88.62
+
+SAINT
+
+5325.0
+
+eye-movements
+
+58.62
+
+63.75
+
+56.89
+
+65.04
+
+57.41
+
+58.93
+
+65.54
+
+61.14
+
+XGBoost
+
+7057.0
+
+pol
+
+98.47
+
+97.94
+
+94.27
+
+98.21
+
+94.81
+
+98.14
+
+98.05
+
+98.33
+
+FT Transformer
+
+7404.0
+
+bank-marketing
+
+80.42
+
+80.27
+
+79.18
+
+79.82
+
+79.37
+
+79.09
+
+80.44
+
+79.73
+
+XGBoost
+
+9363.0
+
+MagicTelescope
+
+85.09
+
+85.88
+
+84.7
+
+85.6
+
+85.78
+
+85.1
+
+85.92
+
+86.5
+
+ours
+
+9441.0
+
+house-16H
+
+88.16
+
+88.2
+
+87.78
+
+87.8
+
+87.5
+
+88.16
+
+88.83
+
+87.78
+
+XGBoost
+
+10000.0
+
+Higgs
+
+70.62
+
+71.08
+
+68.86
+
+70.76
+
+69.44
+
+70.72
+
+71.42
+
+70.73
+
+XGBoost
+
+10000.0
+
+MiniBooNE
+
+93.74
+
+93.19
+
+93.54
+
+92.65
+
+93.68
+
+93.52
+
+93.62
+
+93.93
+
+ours
+
+10000.0
+
+california
+
+88.62
+
+89.82
+
+86.0
+
+89.21
+
+87.57
+
+89.07
+
+90.17
+
+90.29
+
+ours
+
+10000.0
+
+covertype
+
+81.32
+
+81.87
+
+78.89
+
+82.73
+
+80.26
+
+80.31
+
+81.9
+
+85.95
+
+ours
+
+10000.0
+
+credit
+
+76.53
+
+77.22
+
+75.99
+
+77.28
+
+76.1
+
+75.99
+
+77.38
+
+77.66
+
+ours
+
+10000.0
+
+electricity
+
+82.0
+
+86.16
+
+81.04
+
+86.14
+
+80.86
+
+81.77
+
+86.83
+
+82.93
+
+XGBoost
+
+10000.0
+
+jannis
+
+76.55
+
+77.02
+
+74.57
+
+77.27
+
+74.6
+
+77.26
+
+77.78
+
+78.28
+
+ours
+
+40306.0
+
+jannis
+
+79.74
+
+79.47
+
+76.45
+
+78.85
+
+78.59
+
+79.77
+
+79.56
+
+80.68
+
+ours
+
+50000.0
+
+Higgs
+
+73.13
+
+72.55
+
+71.15
+
+71.98
+
+72.39
+
+72.75
+
+72.83
+
+72.44
+
+FT Transformer
+
+50000.0
+
+MiniBooNE
+
+94.34
+
+94.14
+
+94.32
+
+93.53
+
+94.44
+
+94.32
+
+94.43
+
+94.97
+
+ours
+
+50000.0
+
+covertype
+
+90.69
+
+89.76
+
+87.43
+
+90.59
+
+89.39
+
+89.53
+
+89.74
+
+94.1
+
+ours
+
+Table 3: Classification accuracy without categorical variables.
+
+n-train
+
+data-keyword
+
+FT Transformer
+
+GradientBoostingTree
+
+HistGradientBoostingTree
+
+RandomForest
+
+Resnet
+
+XGBoost
+
+ours
+
+best method
+
+2836.0
+
+analcatdata-supreme
+
+0.977
+
+0.981
+
+0.982
+
+0.981
+
+0.978
+
+0.983
+
+0.987
+
+ours
+
+2946.0
+
+Mercedes-Benz-Greener-Manufacturing
+
+0.548
+
+0.578
+
+0.576
+
+0.575
+
+0.545
+
+0.578
+
+0.575
+
+GradientBoostingTree
+
+6048.0
+
+visualizing-soil
+
+0.998
+
+1.0
+
+1.0
+
+1.0
+
+0.998
+
+1.0
+
+1.0
+
+RandomForest
+
+6219.0
+
+yprop-4-1
+
+0.037
+
+0.056
+
+0.063
+
+0.095
+
+0.021
+
+0.08
+
+0.072
+
+RandomForest
+
+7484.0
+
+Brazilian-houses
+
+0.883
+
+0.995
+
+0.993
+
+0.993
+
+0.878
+
+0.998
+
+0.906
+
+XGBoost
+
+9999.0
+
+OnlineNewsPopularity
+
+0.143
+
+0.153
+
+0.156
+
+0.149
+
+0.13
+
+0.162
+
+0.139
+
+XGBoost
+
+10000.0
+
+Bike-Sharing-Demand
+
+0.937
+
+0.942
+
+0.942
+
+0.938
+
+0.936
+
+0.946
+
+0.933
+
+XGBoost
+
+10000.0
+
+SGEMM-GPU-kernel-performance
+
+1.0
+
+1.0
+
+1.0
+
+1.0
+
+1.0
+
+1.0
+
+1.0
+
+ours
+
+10000.0
+
+black-friday
+
+0.379
+
+0.615
+
+0.616
+
+0.609
+
+0.36
+
+0.619
+
+0.612
+
+XGBoost
+
+10000.0
+
+diamonds
+
+0.99
+
+0.99
+
+0.991
+
+0.988
+
+0.989
+
+0.991
+
+0.991
+
+XGBoost
+
+10000.0
+
+house-sales
+
+0.891
+
+0.891
+
+0.89
+
+0.875
+
+0.881
+
+0.896
+
+0.891
+
+XGBoost
+
+10000.0
+
+nyc-taxi-green-dec-2016
+
+0.511
+
+0.573
+
+0.539
+
+0.585
+
+0.451
+
+0.578
+
+0.549
+
+RandomForest
+
+10000.0
+
+particulate-matter-ukair-2017
+
+0.673
+
+0.683
+
+0.69
+
+0.674
+
+0.658
+
+0.691
+
+0.662
+
+XGBoost
+
+37758.0
+
+diamonds
+
+-
+
+0.992
+
+0.993
+
+-
+
+-
+
+0.993
+
+0.993
+
+ours
+
+50000.0
+
+SGEMM-GPU-kernel-performance
+
+-
+
+1.0
+
+1.0
+
+-
+
+-
+
+1.0
+
+1.0
+
+XGBoost
+
+50000.0
+
+black-friday
+
+-
+
+0.631
+
+0.636
+
+-
+
+-
+
+0.639
+
+0.623
+
+XGBoost
+
+50000.0
+
+nyc-taxi-green-dec-2016
+
+-
+
+0.636
+
+0.585
+
+-
+
+-
+
+0.648
+
+0.589
+
+XGBoost
+
+50000.0
+
+particulate-matter-ukair-2017
+
+-
+
+0.706
+
+0.71
+
+-
+
+-
+
+0.712
+
+0.69
+
+XGBoost
+
+Table 4: Regression R2 with categorical variables.
+
+n-train
+
+data-keyword
+
+FT Transformer
+
+GradientBoostingTree
+
+HistGradientBoostingTree
+
+RandomForest
+
+Resnet
+
+SAINT
+
+XGBoost
+
+ours
+
+best method
+
+3479.0
+
+rl
+
+70.31
+
+77.62
+
+76.05
+
+79.79
+
+70.56
+
+68.2
+
+77.01
+
+70.47
+
+RandomForest
+
+3522.0
+
+KDDCup09-upselling
+
+78.05
+
+-
+
+-
+
+-
+
+76.98
+
+77.8
+
+-
+
+-
+
+FT Transformer
+
+3589.0
+
+KDDCup09-upselling
+
+-
+
+80.36
+
+80.61
+
+80.02
+
+-
+
+-
+
+79.56
+
+77.24
+
+HistGradientBoostingTree
+
+5325.0
+
+eye-movements
+
+59.83
+
+63.94
+
+63.58
+
+65.73
+
+57.93
+
+58.54
+
+66.77
+
+62.75
+
+XGBoost
+
+10000.0
+
+compass
+
+75.34
+
+74.09
+
+75.15
+
+79.28
+
+74.46
+
+71.87
+
+76.91
+
+77.5
+
+RandomForest
+
+10000.0
+
+covertype
+
+86.74
+
+85.56
+
+84.47
+
+85.89
+
+85.27
+
+84.95
+
+86.42
+
+89.5
+
+ours
+
+10000.0
+
+electricity
+
+84.16
+
+87.97
+
+88.15
+
+87.76
+
+82.64
+
+83.35
+
+88.69
+
+85.33
+
+XGBoost
+
+10000.0
+
+road-safety
+
+76.74
+
+76.21
+
+76.45
+
+75.88
+
+76.08
+
+76.43
+
+76.69
+
+75.48
+
+FT Transformer
+
+50000.0
+
+covertype
+
+93.61
+
+93.22
+
+92.09
+
+93.35
+
+92.24
+
+92.58
+
+93.31
+
+95.58
+
+ours
+
+50000.0
+
+road-safety
+
+78.95
+
+78.73
+
+78.85
+
+78.13
+
+78.41
+
+77.96
+
+80.29
+
+77.56
+
+XGBoost
+
+Table 5: Classification accuracy with categorical variables.
+
+39
+
+
